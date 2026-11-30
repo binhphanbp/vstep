@@ -23,6 +23,7 @@ import {
   examWeekPlan,
   freshState,
   getExamStages,
+  matchingActiveExam,
   libraryKey,
   localDay,
   milestones,
@@ -628,6 +629,15 @@ describe("exam persistence and deadlines", () => {
     };
     return s;
   }
+  it("accepts edits only for the active stage the tab rendered", () => {
+    const shown = exam().exam!;
+    const current = { ...shown, material: 1 };
+    expect(matchingActiveExam(current, shown)).toBe(current);
+    expect(matchingActiveExam({ ...shown, id: "new" }, shown)).toBeNull();
+    expect(matchingActiveExam({ ...shown, stage: 1 }, shown)).toBeNull();
+    expect(matchingActiveExam({ ...shown, finished: true }, shown)).toBeNull();
+    expect(matchingActiveExam(null, shown)).toBeNull();
+  });
   it("does not advance before the deadline", () => {
     const s = exam();
     expect(advanceExam(s, now.getTime() + 1000)).toBe(s);
