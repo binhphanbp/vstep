@@ -157,7 +157,7 @@ async function finish(
   request: Request,
   deps: GradeDeps,
   slot: Slot,
-  work: (onProgress: OnProgress) => Promise<unknown>,
+  work: (onProgress: OnProgress, signal: AbortSignal) => Promise<unknown>,
 ): Promise<Response> {
   /** What kind of failure, never what was being graded: the model's own status code, or the error's name. */
   const failed = (error: unknown) => {
@@ -165,49 +165,84 @@ async function finish(
     deps.log?.(`model-error:${status ?? (error as Error).name}`);
     return status ? `Gemini trả về HTTP ${status}` : `${(error as Error).name}`;
   };
+  const controller = new AbortController();
+  const bindRequestAbort = (onAbort: () => void) => {
+    if (request.signal?.aborted) {
+      onAbort();
+      return () => {};
+    }
+    request.signal?.addEventListener("abort", onAbort, { once: true });
+    return () => request.signal?.removeEventListener("abort", onAbort);
+  };
+
   if (!wantsStream(request)) {
+    const detach = bindRequestAbort(() => controller.abort());
     try {
-      const grade = await work(() => {});
+      const grade = await work(() => {}, controller.signal);
       return json({ grade });
     } catch (error) {
+      controller.abort();
       return json({ error: "model", detail: failed(error) }, 502);
     } finally {
+      controller.abort();
+      detach();
       slot.release();
     }
   }
   const encoder = new TextEncoder();
   let timer: ReturnType<typeof setInterval> | undefined;
+  let disconnected = false;
+  const stop = () => {
+    disconnected = true;
+    clearInterval(timer);
+    timer = undefined;
+    controller.abort();
+  };
+  const detach = bindRequestAbort(stop);
   return new Response(
     new ReadableStream({
-      async start(controller) {
+      async start(streamController) {
         const send = (event: object) => {
+          if (disconnected) return;
           try {
-            controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+            streamController.enqueue(
+              encoder.encode(`${JSON.stringify(event)}\n`),
+            );
           } catch {
-            // The reader has gone away; the work still finishes and frees its slot.
+            // The reader has gone away; cancel any remaining model work.
+            stop();
           }
         };
-        send({ type: "progress", stage: "started" });
-        timer = setInterval(() => send({ type: "ping" }), HEARTBEAT_MS);
         try {
-          const grade = await work((progress) =>
-            send({ type: "progress", ...progress }),
+          if (disconnected) return;
+          send({ type: "progress", stage: "started" });
+          if (disconnected) return;
+          timer = setInterval(() => send({ type: "ping" }), HEARTBEAT_MS);
+          const grade = await work(
+            (progress) => send({ type: "progress", ...progress }),
+            controller.signal,
           );
-          send({ type: "grade", grade });
+          if (!disconnected) send({ type: "grade", grade });
         } catch (error) {
-          send({ type: "error", error: "model", detail: failed(error) });
+          controller.abort();
+          if (!disconnected) {
+            send({ type: "error", error: "model", detail: failed(error) });
+          }
         } finally {
           clearInterval(timer);
+          timer = undefined;
+          controller.abort();
+          detach();
           slot.release();
           try {
-            controller.close();
+            streamController.close();
           } catch {
             // Already closed by a reader that left.
           }
         }
       },
       cancel() {
-        clearInterval(timer);
+        stop();
       },
     }),
     {
@@ -269,8 +304,9 @@ export async function handleGradeWriting(
     return json({ error: "rate", retryAfter: slot.retryAfter }, 429, {
       "retry-after": String(slot.retryAfter),
     });
-  return finish(request, deps, slot, (onProgress) =>
-    gradeWriting(
+  return finish(request, deps, slot, async (onProgress, signal) => {
+    signal.throwIfAborted();
+    const grade = await gradeWriting(
       {
         task: parsed.task,
         prompt: parsed.prompt,
@@ -278,12 +314,11 @@ export async function handleGradeWriting(
         text: parsed.text,
         samples: parsed.samples,
       },
-      { generate: deps.generate(), onProgress },
-    ).then((grade) => {
-      deps.log?.(`graded:${grade.status}`);
-      return grade;
-    }),
-  );
+      { generate: deps.generate(), onProgress, signal },
+    );
+    deps.log?.(`graded:${grade.status}`);
+    return grade;
+  });
 }
 
 export function handleStatus(env: GradeEnv) {
@@ -368,7 +403,8 @@ export async function handleGradeSpeaking(
     return json({ error: "rate", retryAfter: slot.retryAfter }, 429, {
       "retry-after": String(slot.retryAfter),
     });
-  return finish(request, deps, slot, async (onProgress) => {
+  return finish(request, deps, slot, async (onProgress, signal) => {
+    signal.throwIfAborted();
     const inputs = await Promise.all(
       meta.parts.map(async (part, i) => ({
         id: part.id,
@@ -381,9 +417,11 @@ export async function handleGradeSpeaking(
         },
       })),
     );
+    signal.throwIfAborted();
     const grade = await gradeSpeaking(inputs, {
       generate: deps.generate(),
       onProgress,
+      signal,
     });
     deps.log?.(`graded-speaking:${grade.status}`);
     return grade;

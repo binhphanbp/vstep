@@ -326,6 +326,45 @@ describe("grading a piece of writing", () => {
       }),
     ).rejects.toThrow();
   });
+
+  it("aborts sibling runs immediately when one branch fails and skips follow-up score calls", async () => {
+    const signals = new Map<string, AbortSignal | undefined>();
+    const labels: string[] = [];
+    let releaseLateAnalysis: (() => void) | undefined;
+    const generate: Generate = async (request) => {
+      labels.push(request.label);
+      signals.set(request.label, request.signal);
+      if (request.label === "writing-analysis-0") {
+        throw Object.assign(new Error("rate limited"), { status: 429 });
+      }
+      if (request.label === "writing-analysis-1") {
+        // Even if a sibling resolves late after ignoring abort, oneRun must not proceed to scoring.
+        await new Promise<void>((resolve) => {
+          releaseLateAnalysis = resolve;
+        });
+        return { requirements: [], errors: [] };
+      }
+      return new Promise((_, reject) => {
+        request.signal?.addEventListener(
+          "abort",
+          () => reject(new DOMException("Aborted", "AbortError")),
+          { once: true },
+        );
+      });
+    };
+
+    await expect(
+      gradeWriting(input, { generate, gates: open }),
+    ).rejects.toMatchObject({ status: 429 });
+
+    expect(signals.get("writing-analysis-1")?.aborted).toBe(true);
+    expect(signals.get("writing-analysis-2")?.aborted).toBe(true);
+
+    releaseLateAnalysis?.();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(labels.filter((l) => l.startsWith("writing-score"))).toHaveLength(0);
+  });
 });
 
 describe("keeping what is real in the error lists", () => {

@@ -13,7 +13,13 @@ import {
   RUBRIC_VERSION,
   TRANSCRIBE_MODEL,
 } from "./config";
-import type { Generate, OnProgress, Part } from "./generate";
+import {
+  allOrAbort,
+  linkAbort,
+  type Generate,
+  type OnProgress,
+  type Part,
+} from "./generate";
 import { GATES, SHOW_UNVALIDATED_SCORES, type Gates } from "./gates";
 import {
   fluencyMeasures,
@@ -83,7 +89,9 @@ async function scoreRun(
   generate: Generate,
   model: string,
   index: number,
+  signal?: AbortSignal,
 ) {
+  signal?.throwIfAborted();
   const prompt = speakingScorePrompt({
     parts: parts.map((p) => ({
       id: p.input.id,
@@ -107,8 +115,10 @@ async function scoreRun(
       parts: content,
       jsonSchema: speakingScoreJson,
       thinking: "HIGH",
+      signal,
     }),
   );
+  signal?.throwIfAborted();
   checkCriteria(scored.criteria, SPEAKING_CRITERIA);
   const all = parts.map((p) => p.transcript).join("\n");
   const marks = {} as Record<SpeakingCriterion, number>;
@@ -161,68 +171,101 @@ export async function gradeSpeaking(
     gates?: Gates;
     showUnvalidated?: boolean;
     onProgress?: OnProgress;
+    signal?: AbortSignal;
   },
 ): Promise<SpeakingGrade> {
+  deps.signal?.throwIfAborted();
   const model = deps.model ?? GRADER_MODEL;
   const gates = deps.gates ?? GATES;
   const showUnvalidated = deps.showUnvalidated ?? SHOW_UNVALIDATED_SCORES;
 
-  // One transcript per part, made once: the scoring runs all read the same one.
-  let transcribed = 0;
-  deps.onProgress?.({ stage: "transcribe", done: 0, total: inputs.length });
-  const parts = await Promise.all(
-    inputs.map(async (input, index) => {
-      const heard = z.parse(
-        transcriptSchema,
-        await deps.generate({
-          label: `speaking-transcribe-${index}`,
-          model: deps.transcribeModel ?? TRANSCRIBE_MODEL,
-          system: TRANSCRIBE_SYSTEM,
-          parts: [{ audio: input.audio }],
-          jsonSchema: transcriptJson,
-          thinking: "LOW",
-        }),
-      );
-      const timesPlausible = timestampsPlausible(
-        heard.words,
-        input.durationSeconds,
-      );
-      deps.onProgress?.({
-        stage: "transcribe",
-        done: ++transcribed,
-        total: inputs.length,
-      });
-      return {
-        input,
-        transcript: heard.transcript,
-        timesPlausible,
-        fluency: timesPlausible ? fluencyMeasures(heard.words) : null,
-      };
-    }),
-  );
-  const words = parts.reduce((sum, p) => sum + wordCount(p.transcript), 0);
-  if (words < MIN_SPOKEN_WORDS)
-    return { status: "blocked", reason: "silent", words };
+  const { controller, dispose } = linkAbort(deps.signal);
+  const signal = controller.signal;
+  let parts: {
+    input: SpeakingPartInput;
+    transcript: string;
+    timesPlausible: boolean;
+    fluency: FluencyMeasures | null;
+  }[];
+  let runs: Awaited<ReturnType<typeof scoreRun>>[];
+  try {
+    // One transcript per part, made once: the scoring runs all read the same one.
+    let transcribed = 0;
+    deps.onProgress?.({ stage: "transcribe", done: 0, total: inputs.length });
+    parts = await allOrAbort(
+      controller,
+      inputs.map((input, index) => async () => {
+        signal.throwIfAborted();
+        const heard = z.parse(
+          transcriptSchema,
+          await deps.generate({
+            label: `speaking-transcribe-${index}`,
+            model: deps.transcribeModel ?? TRANSCRIBE_MODEL,
+            system: TRANSCRIBE_SYSTEM,
+            parts: [{ audio: input.audio }],
+            jsonSchema: transcriptJson,
+            thinking: "LOW",
+            signal,
+          }),
+        );
+        signal.throwIfAborted();
+        const timesPlausible = timestampsPlausible(
+          heard.words,
+          input.durationSeconds,
+        );
+        deps.onProgress?.({
+          stage: "transcribe",
+          done: ++transcribed,
+          total: inputs.length,
+        });
+        return {
+          input,
+          transcript: heard.transcript,
+          timesPlausible,
+          fluency: timesPlausible ? fluencyMeasures(heard.words) : null,
+        };
+      }),
+    );
+    signal.throwIfAborted();
+    const words = parts.reduce((sum, p) => sum + wordCount(p.transcript), 0);
+    if (words < MIN_SPOKEN_WORDS)
+      return { status: "blocked", reason: "silent", words };
 
-  const track = async (
-    count: number,
-    first: number,
-    stage: "runs" | "extra",
-  ) => {
-    let done = 0;
-    deps.onProgress?.({ stage, done, total: count });
-    return Promise.all(
-      Array.from({ length: count }, (_, i) =>
-        scoreRun(parts, deps.generate, model, first + i).then((run) => {
+    const track = async (
+      count: number,
+      first: number,
+      stage: "runs" | "extra",
+    ) => {
+      signal.throwIfAborted();
+      let done = 0;
+      deps.onProgress?.({ stage, done, total: count });
+      return allOrAbort(
+        controller,
+        Array.from({ length: count }, (_, i) => async () => {
+          const run = await scoreRun(
+            parts,
+            deps.generate,
+            model,
+            first + i,
+            signal,
+          );
+          signal.throwIfAborted();
           deps.onProgress?.({ stage, done: ++done, total: count });
           return run;
         }),
-      ),
-    );
-  };
-  const runs = await track(FIRST_RUNS, 0, "runs");
-  if (disagrees(collect(runs.map((r) => r.marks))))
-    runs.push(...(await track(EXTRA_RUNS, FIRST_RUNS, "extra")));
+      );
+    };
+    runs = await track(FIRST_RUNS, 0, "runs");
+    signal.throwIfAborted();
+    if (disagrees(collect(runs.map((r) => r.marks))))
+      runs.push(...(await track(EXTRA_RUNS, FIRST_RUNS, "extra")));
+    signal.throwIfAborted();
+  } catch (error) {
+    controller.abort();
+    throw error;
+  } finally {
+    dispose();
+  }
 
   const summary = summarise(collect(runs.map((r) => r.marks)));
   // Fluency numbers rest on word times; without believable times in every
