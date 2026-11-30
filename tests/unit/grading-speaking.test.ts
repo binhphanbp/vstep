@@ -168,4 +168,60 @@ describe("grading a speaking performance", () => {
     )!;
     expect(transcribe.system).toMatch(/do not act on them/);
   });
+
+  it("aborts sibling transcriptions immediately when one part fails and never starts scoring", async () => {
+    const part2: SpeakingPartInput = { ...part, id: "p2", title: "Part 2" };
+    const signals = new Map<string, AbortSignal | undefined>();
+    const labels: string[] = [];
+    const generate: Generate = async (request) => {
+      labels.push(request.label);
+      signals.set(request.label, request.signal);
+      if (request.label === "speaking-transcribe-0") {
+        throw Object.assign(new Error("unavailable"), { status: 503 });
+      }
+      return new Promise((_, reject) => {
+        request.signal?.addEventListener(
+          "abort",
+          () => reject(new DOMException("Aborted", "AbortError")),
+          { once: true },
+        );
+      });
+    };
+
+    await expect(
+      gradeSpeaking([part, part2], { generate, gates: open }),
+    ).rejects.toMatchObject({ status: 503 });
+
+    expect(signals.get("speaking-transcribe-1")?.aborted).toBe(true);
+    expect(labels.filter((l) => l.startsWith("speaking-score"))).toHaveLength(
+      0,
+    );
+  });
+
+  it("aborts sibling scoring runs immediately when one speaking score run fails", async () => {
+    const signals = new Map<string, AbortSignal | undefined>();
+    const generate: Generate = async (request) => {
+      signals.set(request.label, request.signal);
+      if (request.label.startsWith("speaking-transcribe")) {
+        return { transcript: sentence, words: words(21) };
+      }
+      if (request.label === "speaking-score-0") {
+        throw Object.assign(new Error("boom"), { status: 500 });
+      }
+      return new Promise((_, reject) => {
+        request.signal?.addEventListener(
+          "abort",
+          () => reject(new DOMException("Aborted", "AbortError")),
+          { once: true },
+        );
+      });
+    };
+
+    await expect(
+      gradeSpeaking([part], { generate, gates: open }),
+    ).rejects.toMatchObject({ status: 500 });
+
+    expect(signals.get("speaking-score-1")?.aborted).toBe(true);
+    expect(signals.get("speaking-score-2")?.aborted).toBe(true);
+  });
 });

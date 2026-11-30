@@ -9,7 +9,12 @@ import {
   type CriterionResult,
 } from "./aggregate";
 import { GRADER_MODEL, PROMPT_VERSION, RUBRIC_VERSION } from "./config";
-import type { Generate, OnProgress } from "./generate";
+import {
+  allOrAbort,
+  linkAbort,
+  type Generate,
+  type OnProgress,
+} from "./generate";
 import { GATES, SHOW_UNVALIDATED_SCORES, type Gates } from "./gates";
 import {
   writingMeasures,
@@ -121,7 +126,9 @@ async function oneRun(
   generate: Generate,
   model: string,
   index: number,
+  signal?: AbortSignal,
 ): Promise<Run> {
+  signal?.throwIfAborted();
   const analysisPrompt = writingAnalysisPrompt(input);
   const analysis = z.parse(
     writingAnalysisSchema,
@@ -132,8 +139,10 @@ async function oneRun(
       parts: [{ text: analysisPrompt.user }],
       jsonSchema: writingAnalysisJson,
       thinking: "HIGH",
+      signal,
     }),
   );
+  signal?.throwIfAborted();
   let dropped = 0;
   let quotes = 0;
 
@@ -184,8 +193,10 @@ async function oneRun(
       parts: [{ text: scorePrompt.user }],
       jsonSchema: writingScoreJson,
       thinking: "HIGH",
+      signal,
     }),
   );
+  signal?.throwIfAborted();
   checkCriteria(scored.criteria, WRITING_CRITERIA);
 
   const marks = {} as Run["marks"];
@@ -249,8 +260,10 @@ export async function gradeWriting(
     /** Show marks that no harness report has validated yet (default: SHOW_UNVALIDATED_SCORES). */
     showUnvalidated?: boolean;
     onProgress?: OnProgress;
+    signal?: AbortSignal;
   },
 ): Promise<WritingGrade> {
+  deps.signal?.throwIfAborted();
   const model = deps.model ?? GRADER_MODEL;
   const gates = deps.gates ?? GATES;
   const showUnvalidated = deps.showUnvalidated ?? SHOW_UNVALIDATED_SCORES;
@@ -258,25 +271,46 @@ export async function gradeWriting(
   const block = writingBlock(measures);
   if (block) return { status: "blocked", reason: block, measures };
 
+  const { controller, dispose } = linkAbort(deps.signal);
+  const signal = controller.signal;
   const track = async (
     count: number,
     first: number,
     stage: "runs" | "extra",
   ) => {
+    signal.throwIfAborted();
     let done = 0;
     deps.onProgress?.({ stage, done, total: count });
-    return Promise.all(
-      Array.from({ length: count }, (_, i) =>
-        oneRun(input, measures, deps.generate, model, first + i).then((run) => {
-          deps.onProgress?.({ stage, done: ++done, total: count });
-          return run;
-        }),
-      ),
+    return allOrAbort(
+      controller,
+      Array.from({ length: count }, (_, i) => async () => {
+        const run = await oneRun(
+          input,
+          measures,
+          deps.generate,
+          model,
+          first + i,
+          signal,
+        );
+        signal.throwIfAborted();
+        deps.onProgress?.({ stage, done: ++done, total: count });
+        return run;
+      }),
     );
   };
-  const runs: Run[] = await track(FIRST_RUNS, 0, "runs");
-  if (disagrees(collect(runs.map((r) => r.marks))))
-    runs.push(...(await track(EXTRA_RUNS, FIRST_RUNS, "extra")));
+  let runs: Run[];
+  try {
+    runs = await track(FIRST_RUNS, 0, "runs");
+    signal.throwIfAborted();
+    if (disagrees(collect(runs.map((r) => r.marks))))
+      runs.push(...(await track(EXTRA_RUNS, FIRST_RUNS, "extra")));
+    signal.throwIfAborted();
+  } catch (error) {
+    controller.abort();
+    throw error;
+  } finally {
+    dispose();
+  }
 
   const summary = summarise(collect(runs.map((r) => r.marks)));
   const criteria = {} as Record<WritingCriterion, CriterionGrade>;

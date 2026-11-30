@@ -18,11 +18,35 @@ const RETRY_WAITS_MS = [2000, 5000];
 type GoogleModule = typeof import("@google/genai");
 let loaded: Promise<GoogleModule> | undefined;
 
+function abortReason(signal: AbortSignal) {
+  return (
+    signal.reason ??
+    new DOMException("The operation was aborted.", "AbortError")
+  );
+}
+
+function wait(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.reject(abortReason(signal));
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(abortReason(signal!));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 export function geminiGenerate(apiKey = process.env.GEMINI_API_KEY): Generate {
   if (!apiKey) throw new Error("GEMINI_API_KEY chưa được đặt");
   let client: InstanceType<GoogleModule["GoogleGenAI"]> | undefined;
   return async (request: GenerateRequest) => {
+    request.signal?.throwIfAborted();
     const google = await (loaded ??= import("@google/genai"));
+    request.signal?.throwIfAborted();
     client ??= new google.GoogleGenAI({ apiKey });
     const contents = [
       {
@@ -40,11 +64,13 @@ export function geminiGenerate(apiKey = process.env.GEMINI_API_KEY): Generate {
       },
     ];
     for (let attempt = 0; ; attempt++) {
+      request.signal?.throwIfAborted();
       try {
         const response = await client.models.generateContent({
           model: request.model,
           contents,
           config: {
+            abortSignal: request.signal,
             systemInstruction: request.system,
             responseMimeType: "application/json",
             responseJsonSchema: request.jsonSchema,
@@ -53,19 +79,19 @@ export function geminiGenerate(apiKey = process.env.GEMINI_API_KEY): Generate {
             },
           },
         });
+        request.signal?.throwIfAborted();
         const text = response.text;
         if (!text) throw new Error("model trả về rỗng");
         return JSON.parse(text);
       } catch (error) {
+        if (request.signal?.aborted) request.signal.throwIfAborted();
         const status = (error as { status?: number }).status;
         if (
           attempt < RETRY_WAITS_MS.length &&
           status !== undefined &&
           RETRY_STATUS.has(status)
         ) {
-          await new Promise((done) =>
-            setTimeout(done, RETRY_WAITS_MS[attempt]),
-          );
+          await wait(RETRY_WAITS_MS[attempt], request.signal);
           continue;
         }
         throw error;

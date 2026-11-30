@@ -12,10 +12,53 @@ export type GenerateRequest = {
   parts: Part[];
   jsonSchema: object;
   thinking: Thinking;
+  /** Cancels an in-flight model call when the caller or a sibling run stops. */
+  signal?: AbortSignal;
 };
 
 /** Returns the reply already parsed from JSON; the caller validates the values. */
 export type Generate = (request: GenerateRequest) => Promise<unknown>;
+
+/**
+ * Creates a local AbortController that aborts whenever `parent` aborts.
+ * Call `dispose` in `finally` so no listener stays attached to `parent`.
+ */
+export function linkAbort(parent?: AbortSignal) {
+  const controller = new AbortController();
+  if (!parent) return { controller, dispose: () => {} };
+  if (parent.aborted) {
+    controller.abort(parent.reason);
+    return { controller, dispose: () => {} };
+  }
+  const onAbort = () => controller.abort(parent.reason);
+  parent.addEventListener("abort", onAbort, { once: true });
+  return {
+    controller,
+    dispose: () => parent.removeEventListener("abort", onAbort),
+  };
+}
+
+/**
+ * Runs tasks in parallel and aborts `controller` the moment any branch fails,
+ * so sibling model calls stop immediately instead of running in the background.
+ */
+export function allOrAbort<T>(
+  controller: AbortController,
+  tasks: (() => Promise<T>)[],
+): Promise<T[]> {
+  controller.signal.throwIfAborted();
+  return Promise.all(
+    tasks.map(async (task) => {
+      try {
+        controller.signal.throwIfAborted();
+        return await task();
+      } catch (error) {
+        controller.abort();
+        throw error;
+      }
+    }),
+  );
+}
 
 /** A hash that stands for "this exact grading request", for caching results. */
 export async function gradeKey(parts: (string | number)[]) {
