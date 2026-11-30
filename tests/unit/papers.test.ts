@@ -47,28 +47,35 @@ describe("forced paper submission", () => {
     expect(next.stageEnds).toEqual([now]);
   });
 
-  it.each([
-    { elapsed: 45, stage: 1, ends: [40], deadline: 100 },
-    { elapsed: 105, stage: 2, ends: [40, 100], deadline: 160 },
-  ])(
-    "keeps the scheduled deadlines after $elapsed minutes",
-    ({ elapsed, stage, ends, deadline }) => {
-      const run = firstRun(paper);
-      const next = advancePaperRun(
-        run,
-        paper,
-        run.startedAt + elapsed * 60_000,
-        true,
-      );
+  it("keeps the next deadline when the first section has expired", () => {
+    const run = firstRun(paper);
+    const next = advancePaperRun(run, paper, run.deadline + 5 * 60_000, true);
 
-      expect(next.stage).toBe(stage);
-      expect(next.finishedAt).toBeUndefined();
-      expect(next.deadline).toBe(run.startedAt + deadline * 60_000);
-      expect(next.stageEnds).toEqual(
-        ends.map((minutes) => run.startedAt + minutes * 60_000),
-      );
-    },
-  );
+    expect(next).toMatchObject({
+      stage: 1,
+      deadline: run.deadline + 60 * 60_000,
+      stageEnds: [run.deadline],
+    });
+    expect(next.finishedAt).toBeUndefined();
+  });
+
+  it("closes two expired sections and keeps the third deadline", () => {
+    const run = firstRun(paper);
+    const readingDeadline = run.deadline + 60 * 60_000;
+    const next = advancePaperRun(
+      run,
+      paper,
+      readingDeadline + 5 * 60_000,
+      true,
+    );
+
+    expect(next).toMatchObject({
+      stage: 2,
+      deadline: readingDeadline + 60 * 60_000,
+      stageEnds: [run.deadline, readingDeadline],
+    });
+    expect(next.finishedAt).toBeUndefined();
+  });
 
   it("finishes at the scheduled end when all sections have expired", () => {
     const run = firstRun(paper);
