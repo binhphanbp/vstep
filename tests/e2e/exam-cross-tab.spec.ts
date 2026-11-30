@@ -1,0 +1,178 @@
+import { expect, test, type Page } from "@playwright/test";
+import {
+  freshState,
+  type ExamSession,
+  type StudyState,
+} from "../../src/lib/learning";
+
+const key = "may-study-v1";
+
+async function openStaleExam(page: Page, exam: Partial<ExamSession>) {
+  // Hold the rendered view while the other tab writes to shared storage.
+  // The exam's update callback still reads the latest snapshot on every edit.
+  await page.addInitScript((key) => {
+    window.addEventListener(
+      "storage",
+      (event) => {
+        if (event.key === key) event.stopImmediatePropagation();
+      },
+      true,
+    );
+  }, key);
+  const other = await page.context().newPage();
+  await other.goto("/exam");
+  const state = freshState();
+  const now = Date.now();
+  state.exam = {
+    id: "shown-exam",
+    mode: "full",
+    stage: 0,
+    startedAt: now,
+    deadline: now + 600_000,
+    answers: {},
+    writing: "",
+    finished: false,
+    ...exam,
+  };
+  await other.evaluate(
+    ({ key, state }) => localStorage.setItem(key, JSON.stringify(state)),
+    { key, state },
+  );
+  await page.goto("/exam");
+  return other;
+}
+
+function savedStudy(page: Page) {
+  return page.evaluate((key) => localStorage.getItem(key)!, key);
+}
+
+function changeSavedExam(page: Page, change: Partial<ExamSession>) {
+  return page.evaluate(
+    ({ key, change }) => {
+      const state = JSON.parse(localStorage.getItem(key)!) as StudyState;
+      const next = JSON.stringify({
+        ...state,
+        exam: { ...state.exam, ...change },
+        updatedAt: new Date(
+          Math.max(Date.now(), Date.parse(state.updatedAt) + 1),
+        ).toISOString(),
+      });
+      localStorage.setItem(key, next);
+      return next;
+    },
+    { key, change },
+  );
+}
+
+test("a stale exam summary cannot clear a new sitting started in another tab", async ({
+  page,
+}) => {
+  const other = await openStaleExam(page, { stage: 3, finished: true });
+  const prepare = page.getByRole("button", { name: "Chuẩn bị lượt mới" });
+  await expect(prepare).toBeVisible();
+  await other.reload();
+  await other.getByRole("button", { name: "Chuẩn bị lượt mới" }).click();
+  expect(JSON.parse(await savedStudy(other)).exam).toBeNull();
+  await other.getByRole("checkbox").check();
+  await other
+    .getByRole("button", { name: /Bắt đầu \d+ phút của mình/ })
+    .click();
+  const before = await savedStudy(other);
+  expect(JSON.parse(before).exam).toMatchObject({ finished: false, stage: 0 });
+
+  await prepare.click();
+  expect(await savedStudy(other)).toBe(before);
+});
+
+async function expectStaleChoicesIgnored(
+  page: Page,
+  change: Partial<ExamSession>,
+) {
+  const other = await openStaleExam(page, {});
+  const answer = page.locator('input[name="fl1"]').first();
+  await expect(answer).toBeVisible();
+  const before = await changeSavedExam(other, change);
+
+  await answer.click();
+  expect(await savedStudy(other)).toBe(before);
+  if (change.deadline === undefined) {
+    await page.getByLabel("Chọn ngữ liệu").selectOption("1");
+    expect(await savedStudy(other)).toBe(before);
+  }
+}
+
+test("stale answers and material choices cannot change another run", async ({
+  page,
+}) => {
+  await expectStaleChoicesIgnored(page, { id: "new-exam" });
+});
+
+test("stale answers and material choices cannot change another stage", async ({
+  page,
+}) => {
+  await expectStaleChoicesIgnored(page, { stage: 1 });
+});
+
+test("stale answers cannot be saved past the current deadline", async ({
+  page,
+}) => {
+  await expectStaleChoicesIgnored(page, { deadline: 0 });
+});
+
+async function expectStaleWritingIgnored(
+  page: Page,
+  change: Partial<ExamSession>,
+) {
+  const other = await openStaleExam(page, {
+    stage: 2,
+    material: 1,
+    writingTask2: "Original essay",
+  });
+  const writing = page.getByLabel("Bài viết trong phòng thi");
+  await expect(writing).toHaveValue("Original essay");
+  const before = await changeSavedExam(other, change);
+
+  await writing.fill("Text from the old exam screen");
+  expect(await savedStudy(other)).toBe(before);
+}
+
+test("stale writing cannot change another run", async ({ page }) => {
+  await expectStaleWritingIgnored(page, { id: "new-exam" });
+});
+
+test("stale writing cannot change another stage", async ({ page }) => {
+  await expectStaleWritingIgnored(page, { stage: 3 });
+});
+
+test("stale writing cannot be saved past the current deadline", async ({
+  page,
+}) => {
+  await expectStaleWritingIgnored(page, { deadline: 0 });
+});
+
+async function expectStaleSpeakingIgnored(
+  page: Page,
+  change: Partial<ExamSession>,
+) {
+  const other = await openStaleExam(page, { stage: 3 });
+  const spoken = page.getByRole("checkbox", {
+    name: /Thiết bị này không ghi âm được/,
+  });
+  await expect(spoken).toBeVisible();
+  const before = await changeSavedExam(other, change);
+
+  await spoken.click();
+  expect(await savedStudy(other)).toBe(before);
+}
+
+test("a stale speaking checkbox cannot change another run", async ({
+  page,
+}) => {
+  await expectStaleSpeakingIgnored(page, { id: "new-exam" });
+});
+
+test("a stale speaking checkbox cannot change another stage", async ({
+  page,
+}) => {
+  await expectStaleSpeakingIgnored(page, { stage: 2 });
+});

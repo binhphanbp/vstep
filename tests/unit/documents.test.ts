@@ -76,12 +76,7 @@ describe("the documents say what the code says", () => {
   it("reports the same number of tests everywhere it is stated", () => {
     for (const [unit, e2e] of figures(
       doc("HANDOVER.md"),
-      /đạt \*\*(\d+) unit, (\d+) E2E\*\*/,
-    ))
-      expect([unit, e2e]).toEqual([unitTests, e2eTests]);
-    for (const [unit, e2e] of figures(
-      doc("HANDOVER.md"),
-      /đạt (\d+) unit và (\d+) E2E trên cùng ba engine/,
+      /Bộ kiểm thử hiện có \*\*(\d+) unit, (\d+) E2E\*\*/,
     ))
       expect([unit, e2e]).toEqual([unitTests, e2eTests]);
     for (const [unit, e2e] of figures(
