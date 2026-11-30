@@ -82,7 +82,9 @@ function readInitial() {
   initialized = true;
 }
 function onStorage(event: StorageEvent) {
-  if (event.key !== KEY || !event.newValue || snapshot.storageError) return;
+  if (event.key !== KEY || !event.newValue) return;
+  const recovering = snapshot.storageError === unreadableMessage;
+  if (snapshot.storageError && !recovering) return;
   lastRaw = event.newValue;
   try {
     const incoming = personalizeLegacyState(
@@ -91,10 +93,11 @@ function onStorage(event: StorageEvent) {
     // A tab on an older build saves a profile without the fields it does not
     // know: what this tab still has of them is put back.
     const healed = healStripped(snapshot.state, incoming);
-    if (incoming.updatedAt > snapshot.state.updatedAt) {
+    // The fallback state can be newer than the data that repairs storage.
+    if (recovering || incoming.updatedAt > snapshot.state.updatedAt) {
       const next =
         healed === incoming ? incoming : persistHealed(healed, event.newValue);
-      snapshot = { ...snapshot, state: next };
+      snapshot = { ...snapshot, state: next, storageError: "" };
       emit();
       if (healed !== incoming)
         healedListeners.forEach((listener) => listener());
@@ -110,6 +113,7 @@ function onStorage(event: StorageEvent) {
       healedListeners.forEach((listener) => listener());
     }
   } catch {
+    if (snapshot.storageError === unreadableMessage) return;
     snapshot = { ...snapshot, storageError: unreadableMessage };
     emit();
   }
@@ -145,6 +149,7 @@ export function currentBackupState(): StudyState {
 }
 export function updateStudy(fn: (state: StudyState) => StudyState) {
   if (!initialized) readInitial();
+  let refreshed = false;
   // Read a more recent snapshot before applying a mutation from another tab.
   if (!snapshot.storageError) {
     try {
@@ -160,6 +165,7 @@ export function updateStudy(fn: (state: StudyState) => StudyState) {
             ...snapshot,
             state: healed === latest ? latest : persistHealed(healed, raw),
           };
+          refreshed = true;
           if (healed !== latest)
             healedListeners.forEach((listener) => listener());
         }
@@ -170,7 +176,10 @@ export function updateStudy(fn: (state: StudyState) => StudyState) {
     }
   }
   const next = fn(snapshot.state);
-  if (next === snapshot.state) return;
+  if (next === snapshot.state) {
+    if (refreshed) emit();
+    return;
+  }
   const state = {
     ...next,
     rev: STATE_REV,

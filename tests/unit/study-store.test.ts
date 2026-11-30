@@ -11,6 +11,15 @@ beforeEach(() => {
   vi.stubGlobal("window", new EventTarget());
 });
 afterEach(() => vi.unstubAllGlobals());
+
+function saveFromAnotherTab(raw: string) {
+  const key = "may-study-v1";
+  values.set(key, raw);
+  window.dispatchEvent(
+    Object.assign(new Event("storage"), { key, newValue: raw }),
+  );
+}
+
 it("backs up a newer tab update even before its storage event arrives", async () => {
   const store = await import("../../src/lib/study-store");
   const stop = store.subscribe(() => {});
@@ -22,6 +31,30 @@ it("backs up a newer tab update even before its storage event arrives", async ()
   expect(store.currentBackupState().drafts["writing-email"]).toBe(
     newer.drafts["writing-email"],
   );
+  stop();
+});
+it("notifies subscribers when a no-op updater picks up a newer tab save", async () => {
+  const initial = freshState();
+  initial.updatedAt = "2025-01-01T00:00:00.000Z";
+  values.set("may-study-v1", JSON.stringify(initial));
+  const store = await import("../../src/lib/study-store");
+  const listener = vi.fn(store.getSnapshot);
+  const stop = store.subscribe(listener);
+  const newer = {
+    ...initial,
+    updatedAt: "2025-01-02T00:00:00.000Z",
+    drafts: { a: "from the other tab" },
+  };
+  const raw = JSON.stringify(newer);
+  values.set("may-study-v1", raw);
+
+  store.updateStudy((state) => state);
+  store.updateStudy((state) => state);
+
+  expect(listener).toHaveBeenCalledTimes(1);
+  expect(listener).toHaveReturnedWith(store.getSnapshot());
+  expect(store.getSnapshot().state).toEqual(newer);
+  expect(values.get("may-study-v1")).toBe(raw);
   stop();
 });
 it("does not re-validate the whole profile when nothing has changed", async () => {
@@ -81,6 +114,40 @@ it("preserves data that becomes corrupt while the app is open", async () => {
   expect(store.getSnapshot().state.profile.name).toBe("New name");
   stop();
 });
+it("recovers from unreadable storage when another tab saves valid data", async () => {
+  values.set("may-study-v1", "corrupt-external-data");
+  const store = await import("../../src/lib/study-store");
+  const listener = vi.fn(store.getSnapshot);
+  const stop = store.subscribe(listener);
+  expect(store.getSnapshot().storageError).toBeTruthy();
+
+  saveFromAnotherTab("{}");
+  expect(store.getSnapshot().storageError).toBeTruthy();
+  expect(listener).not.toHaveBeenCalled();
+
+  const restored = freshState();
+  restored.updatedAt = new Date(
+    Date.parse(store.getSnapshot().state.updatedAt) - 1,
+  ).toISOString();
+  restored.drafts.a = "restored in the other tab";
+  saveFromAnotherTab(JSON.stringify(restored));
+
+  expect(listener).toHaveBeenCalledTimes(1);
+  expect(listener).toHaveReturnedWith({
+    state: restored,
+    ready: true,
+    storageError: "",
+  });
+  store.updateStudy((state) => ({
+    ...state,
+    drafts: { ...state.drafts, b: "saved after recovery" },
+  }));
+  expect(JSON.parse(values.get("may-study-v1")!).drafts).toEqual({
+    a: "restored in the other tab",
+    b: "saved after recovery",
+  });
+  stop();
+});
 it("restoring an older backup advances the current local revision", async () => {
   const initial = freshState();
   initial.updatedAt = "2030-01-01T00:00:00.000Z";
@@ -106,6 +173,13 @@ it("does not lose in-memory data when storage is full and restore fails", async 
     ...s,
     profile: { ...s.profile, name: "Keep me" },
   }));
+  expect(store.getSnapshot().state.profile.name).toBe("Keep me");
+  expect(store.getSnapshot().storageError).toBeTruthy();
+  const newer = freshState();
+  newer.updatedAt = new Date(
+    Date.parse(store.getSnapshot().state.updatedAt) + 1,
+  ).toISOString();
+  saveFromAnotherTab(JSON.stringify(newer));
   expect(store.getSnapshot().state.profile.name).toBe("Keep me");
   expect(store.getSnapshot().storageError).toBeTruthy();
   expect(() => store.replaceStudy(freshState())).toThrow();
