@@ -351,8 +351,9 @@ export function GuidedTour() {
         document.activeElement instanceof HTMLElement
           ? document.activeElement
           : null;
-      setMeasuredCardHeight(224);
-      setLayout(measureStepLayout(resolved.steps[0], 224));
+      const initialHeight = window.innerWidth < 640 ? 280 : 224;
+      setMeasuredCardHeight(initialHeight);
+      setLayout(measureStepLayout(resolved.steps[0], initialHeight));
       setSession({
         tourId: resolved.id,
         stepIndex: 0,
