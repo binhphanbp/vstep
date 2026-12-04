@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { usePathname } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { useStudy } from "./study-provider";
@@ -391,6 +397,17 @@ export function GuidedTour() {
     },
     [active],
   );
+
+  // Synchronously clamp card geometry against its real rendered height before
+  // paint so taller mobile/Linux font wrapping never overflows the bottom edge.
+  useLayoutEffect(() => {
+    if (!active || !step || !cardRef.current) return;
+    const measuredHeight = cardRef.current.offsetHeight;
+    if (measuredHeight > 0) {
+      setMeasuredCardHeight(measuredHeight);
+      setLayout(measureStepLayout(step, measuredHeight));
+    }
+  }, [active, step]);
 
   // Scroll target into view gently when changing steps, then track its live rect.
   useEffect(() => {

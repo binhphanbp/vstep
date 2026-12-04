@@ -14,7 +14,9 @@ import type { Generate, GenerateRequest } from "./generate";
 
 const RETRY_STATUS = new Set([429, 500, 502, 503, 504]);
 const RETRY_WAITS_MS = [2000, 5000];
-const CALL_TIMEOUT_MS = 90_000;
+// HIGH-thinking rubric calls on gemini-3.8-flash can take 90–140s under load;
+// keep per-call timeout safely below Vercel's 300s maxDuration.
+const CALL_TIMEOUT_MS = 210_000;
 
 type GoogleModule = typeof import("@google/genai");
 let loaded: Promise<GoogleModule> | undefined;

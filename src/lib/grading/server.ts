@@ -229,6 +229,7 @@ async function finish(
     } catch (error) {
       return json({ error: "model", detail: failed(error) }, 502);
     } finally {
+      controller.abort();
       request.signal.removeEventListener("abort", onRequestAbort);
       slot.release();
     }
@@ -245,6 +246,8 @@ async function finish(
             );
           } catch {
             // The reader has gone away; cancel any remaining model work.
+            clearInterval(timer);
+            controller.abort();
           }
         };
         send({ type: "progress", stage: "started" });
@@ -259,6 +262,7 @@ async function finish(
           send({ type: "error", error: "model", detail: failed(error) });
         } finally {
           clearInterval(timer);
+          controller.abort();
           request.signal.removeEventListener("abort", onRequestAbort);
           slot.release();
           try {
