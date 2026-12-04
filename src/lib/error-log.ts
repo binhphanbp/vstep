@@ -24,15 +24,29 @@ function persist() {
     // A full or blocked session storage must never break the page itself.
   }
 }
+function redactSecretTokens(raw: string): string {
+  return raw
+    .replace(
+      /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]*)?/g,
+      "[redacted-token]",
+    )
+    .replace(/\bAIza[0-9A-Za-z_-]{20,}/g, "[redacted-key]")
+    .replace(
+      /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,
+      "[redacted-email]",
+    )
+    .replace(/(https?:\/\/[^\s?#\])"']+)[?#][^\s\])"']*/gi, "$1");
+}
+
 export function recordError(message: string, source: string) {
-  const text = String(message ?? "").slice(0, 300);
+  const text = redactSecretTokens(String(message ?? "")).slice(0, 300);
   if (!text.trim()) return;
   recent = [
     ...recent,
     {
       at: new Date().toISOString(),
       message: text,
-      source: source.slice(0, 80),
+      source: redactSecretTokens(String(source ?? "")).slice(0, 80),
     },
   ].slice(-LIMIT);
   persist();
@@ -116,6 +130,9 @@ export function buildErrorReport(state: StudyState, storageError: string) {
           !key.startsWith("work:") && typeof draft === "string" && draft.trim(),
       ).length,
       savedWords: Object.keys(state.savedWords ?? {}).length,
+      customWords: (state.customWords ?? []).length,
+      paperRuns: (state.paperRuns ?? []).length,
+      grades: Object.keys(state.grades ?? {}).length,
       // How many, never what they say: a note is something she wrote.
       notes: (state.notes ?? []).filter((note) => !note.deletedAt).length,
       examOpen: Boolean(state.exam),
@@ -153,7 +170,7 @@ export function errorReportText(report: ErrorReport) {
     `Trang: ${report.page || "(không rõ)"}`,
     `Máy: ${report.userAgent || "(không rõ)"}`,
     `Màn hình: ${report.screen || "(không rõ)"} — ngôn ngữ ${report.language || "(không rõ)"}`,
-    `Dữ liệu: ${report.counts.attempts} lượt học, ${report.counts.reviews} bài ôn, ${report.counts.mistakeReviews} câu sai đang ôn, ${report.counts.drafts} bài nháp, ${report.counts.savedWords} từ đã lưu, ${report.counts.notes} ghi chú${report.counts.examOpen ? ", đang mở một đề" : ""}`,
+    `Dữ liệu: ${report.counts.attempts} lượt học, ${report.counts.paperRuns} lượt đề nhập, ${report.counts.reviews} bài ôn, ${report.counts.mistakeReviews} câu sai đang ôn, ${report.counts.drafts} bài nháp, ${report.counts.savedWords} từ đã lưu, ${report.counts.customWords} từ tự thêm, ${report.counts.notes} ghi chú, ${report.counts.grades} lượt chấm AI${report.counts.examOpen ? ", đang mở một đề" : ""}`,
     `Lưu trữ: ${report.storageError ? report.storageError : "không báo lỗi"}`,
   ];
   if (report.errors.length) {

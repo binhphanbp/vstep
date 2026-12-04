@@ -219,6 +219,13 @@ describe("the brake", () => {
   it("locks out after ten wrong passcodes, even for the right one, then lets it in again", async () => {
     let now = 0;
     const limiter = new GradeLimiter(20, 2, () => now);
+    // Headerless bot scans are refused without burning lockout strikes.
+    for (let i = 0; i < 15; i++)
+      expect(
+        (await handleGradeWriting(post(body(), null), deps({ limiter })))
+          .status,
+      ).toBe(401);
+    expect(limiter.locked()).toBe(0);
     for (let i = 0; i < 10; i++)
       expect(
         (await handleGradeWriting(post(body(), "wrong"), deps({ limiter })))

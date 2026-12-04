@@ -9,7 +9,13 @@ import {
   Target,
 } from "lucide-react";
 import { useStudy } from "./study-provider";
-import { dayLabel, daysUntil, todayPlan, skillStats } from "@/lib/learning";
+import {
+  dayLabel,
+  daysUntil,
+  hasSatTimedExam,
+  todayPlan,
+  skillStats,
+} from "@/lib/learning";
 import { useNow } from "@/lib/use-now";
 import { lessons } from "@/lib/content";
 export function JourneyPage() {
@@ -52,10 +58,10 @@ export function JourneyPage() {
     {
       title: "Tập nhịp thi và nhìn lại",
       description:
-        "Chọn buổi rút gọn hoặc đề đủ cấu trúc để luyện phân bổ thời gian, rồi xem lại các câu cần ôn. Đối chiếu hướng dẫn đơn vị thi trước khi đăng ký.",
-      done: state.attempts.some((a) => a.id.startsWith("exam:")),
-      href: "/exam",
-      action: "Vào phòng luyện có giờ",
+        "Chọn buổi rút gọn, đề tự biên soạn hoặc đề trong Kho đề luyện để rèn phân bổ thời gian, rồi xem lại các câu cần ôn. Đối chiếu hướng dẫn đơn vị thi trước khi đăng ký.",
+      done: hasSatTimedExam(state),
+      href: "/papers",
+      action: "Vào kho đề & phòng thi",
     },
   ];
   return (
@@ -157,7 +163,7 @@ export function JourneyPage() {
           <section className="vocab-teaser">
             <h2>Hôm nay, bắt đầu từ đây.</h2>
             <p>
-              {plan.lessons[0].title}
+              <span lang="en">{plan.lessons[0].title}</span>
               <br />
               {plan.lessons[0].minutes} phút · Gợi ý theo kỹ năng ưu tiên, chủ
               đề yêu thích và bài chưa học.

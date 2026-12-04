@@ -49,10 +49,22 @@ export function locateQuote(text: string, quote: string) {
 export function errorSpans(text: string, quotes: string[]): Span[] {
   const found: Span[] = [];
   quotes.forEach((quote, index) => {
-    const place = locateQuote(text, quote);
-    if (!place) return;
-    if (found.some((s) => place.start < s.end && s.start < place.end)) return;
-    found.push({ ...place, index });
+    const pattern = patternFor(quote);
+    if (pattern.length === 0) return;
+    const regex = new RegExp(pattern, "giu");
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(text)) !== null) {
+      if (match[0].length === 0) {
+        regex.lastIndex++;
+        continue;
+      }
+      const start = match.index;
+      const end = start + match[0].length;
+      if (!found.some((s) => start < s.end && s.start < end)) {
+        found.push({ start, end, index });
+        break;
+      }
+    }
   });
   return found.sort((a, b) => a.start - b.start);
 }

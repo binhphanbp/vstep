@@ -748,7 +748,7 @@ export function PaperReview({
                     text={slot.promptTranslation}
                   />
                   {slot.cues.length > 0 && (
-                    <ul>
+                    <ul className="exam-cues" lang="en">
                       {slot.cues.map((cue, i) => (
                         <li key={i}>{cue}</li>
                       ))}
@@ -802,9 +802,11 @@ export function PaperReview({
                           ? ` · đề yêu cầu ít nhất ${slot.wordMin} từ`
                           : ""}
                       </p>
-                      <PaperText
-                        text={run.essays[slot.id] || "Chưa có bài làm"}
-                      />
+                      {run.essays[slot.id]?.trim() ? (
+                        <PaperText text={run.essays[slot.id]} />
+                      ) : (
+                        <p className="help-copy">Chưa có bài làm</p>
+                      )}
                       {sameMaterial && (
                         <GradePanel
                           id={paperGradeId(run.id, slot.id)}

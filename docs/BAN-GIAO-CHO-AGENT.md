@@ -29,7 +29,7 @@ Mọi con số dưới đây là số đo thật tại thời điểm viết; s�
 
 - `main` = `73a6ea7` (PR #63). Production đã chạy bản này; _Validate Mây_ và _Smoke production_ đạt.
 - Nhánh `claude/loving-feynman-1smqzs` **hơn `main` các commit chưa merge**: sửa nút bài nghe chồng chữ ở Phòng thi thử, bản bàn giao này, ba ca E2E quét toàn bộ trang, đợt kiểm tra sâu thứ năm (trợ năng đủ bộ luật, mã chấm tối thiểu 12 ký tự, bộ nhớ ngoại tuyến theo bản phát hành…) và đợt thứ sáu cho Chrome/Brave/Edge (thanh cuộn thật, màn thấp, dịch trang, giọng đọc; xem `docs/QUALITY.md`). CI xanh trên các commit đã đẩy; chưa có PR. **Việc đầu tiên nếu chủ dự án đồng ý ("mở và merge"): mở PR, chờ CI, merge.**
-- Số đo ở đầu nhánh hiện tại: **415 unit (Vitest), 210 E2E** (202 ca Chromium, bốn Firefox, bốn WebKit), build 107 route, axe 19 màn, ESLint/TypeScript sạch, `npm audit --omit=dev` 0 lỗ hổng. Quét 59 route thật bằng trình duyệt: không lỗi console/mạng.
+- Số đo ở đầu nhánh hiện tại: **432 unit (Vitest), 226 E2E** (218 ca Chromium, bốn Firefox, bốn WebKit), build 107 route, axe 19 màn, ESLint/TypeScript sạch. Quét 59 route thật bằng trình duyệt: không lỗi console/mạng.
 - **Tính năng AI hiện không dùng được trên trang live vì khóa Gemini đã hết hạn mức chi tiêu hằng tháng** (HTTP 429 từ Google). Chủ dự án nói **tạm bỏ qua AI** cho đến khi họ nâng hạn mức ở https://ai.studio/spend. Đừng tốn công vào AI trừ khi họ nâng hạn mức hoặc yêu cầu.
 
 ## 4. Môi trường và lệnh chạy
@@ -53,7 +53,7 @@ MAY_E2E_PRODUCTION=1 npx playwright test -c pw-local.config.ts [tệp] [-g "tên
 - `pw-local.config.ts` **không nằm trong repo** (đã loại bằng `.git/info/exclude`): nó chỉ trỏ Chromium có sẵn `/opt/pw-browsers/chromium` và cờ micro giả. Nếu thiếu, tạo lại: `defineConfig({...base, reporter:[["line"]], projects:[{name:"chromium", use:{...devices["Desktop Chrome"], launchOptions:{executablePath:"/opt/pw-browsers/chromium", ignoreDefaultArgs:["--hide-scrollbars"], args:["--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream"]}}}]})` với `base` lấy từ `playwright.config.ts`. **Không chạy `playwright install`.**
 - Một tiến trình `next start` cũ còn giữ cổng 3100 làm Playwright hỏng. Giải phóng bằng `fuser -k 3100/tcp` (và 3101) **trước khi** build/test.
 - **Đừng dùng `pkill -f "next start"`** trong lệnh có chứa chính chuỗi đó (giết cả shell, exit 144). Đừng chạy nền bằng `&`; dùng chế độ chạy nền của công cụ.
-- Vitest **không có alias `@/`**: test import bằng đường dẫn tương đối (`../../src/...`).
+- Vitest đã cấu hình alias `@/` trong `vitest.config.mts` khớp `tsconfig.json` (các test hiện có vẫn có thể import đường dẫn tương đối `../../src/...`).
 - Hai ca E2E "máy chủ từ chối khi chưa có khóa" tự bỏ qua khi môi trường có `GEMINI_API_KEY`/`GRADER_PASSCODE`; CI không có khóa nên vẫn chạy chúng.
 - Đồng hồ: ngày trong mã tính theo giờ Việt Nam (`localDay`).
 
@@ -70,8 +70,11 @@ CI: `.github/workflows/check.yml` (Validate Mây) và `production-smoke.yml` (Sm
 src/app/                  # trang (App Router) + 3 route chấm AI: api/grade/{writing,speaking,status}
 src/components/           # giao diện; practice.tsx (bài học), exam.tsx (thi rút gọn/đề đầy đủ),
                           # paper-exam/paper-review/paper-bank (kho đề), progress.tsx, settings.tsx,
+                          # selection-dictionary.tsx (tra từ bôi đen), guided-tour.tsx (Spotlight + Rùa nhỏ),
                           # grade-panel/speaking-grade-panel/grade-parts/writing-total/grade-trend (chấm AI)
-src/lib/learning.ts       # schema trạng thái học, kế hoạch ngày, chấm câu hỏi, advanceExam
+src/lib/learning.ts       # schema trạng thái học, kế hoạch ngày, chấm câu hỏi, customWords, advanceExam
+src/lib/dictionary.ts     # bộ tra từ Anh–Việt 2 tầng + khử biến thể từ gốc (public/dict/*.json)
+src/lib/tour.ts           # 6 kịch bản hướng dẫn trực quan theo trang (may-tour-v1)
 src/lib/papers.ts         # kho đề nhập (public/papers/*.json)
 src/lib/grades.ts         # lần chấm AI lưu trong state.grades (schema, giới hạn, dọn)
 src/lib/grading/          # toàn bộ logic chấm (mục 6)
@@ -127,7 +130,7 @@ Chạy `bash scripts/grading-eval/first-run.sh` (cần khóa; **tốn khoảng 1
 
 **P2 — không cần AI, đáng làm**
 
-4. **Nghiệm thu thiết bị thật của Gùa** trên Chrome và Brave (micro, giọng đọc có sẵn trên máy, màn hình tắt, bộ gõ Unikey/EVKey/Telex của Windows): chưa ai chạy. `docs/UAT-DIEN-THOAI.md` có 20 mục nhưng dành cho điện thoại; phần máy tính chưa có danh sách riêng.
+4. **Nghiệm thu thiết bị thật của Gùa** trên Chrome và Brave (micro, giọng đọc có sẵn trên máy, màn hình tắt, bộ gõ Unikey/EVKey/Telex của Windows): đã có kịch bản riêng `docs/UAT-MAY-TINH.md` (22 mục máy tính) bên cạnh `docs/UAT-DIEN-THOAI.md` (20 mục điện thoại); chờ chạy trên máy thật của Gùa.
 5. **Đăng nhập + đồng bộ cloud bằng tài khoản thật trên URL production** và thử hai thiết bị (`docs/PRODUCTION-ROADMAP.md`, `RELEASE-RUNBOOK.md`).
 6. Rà UX/UI tiếp theo kiểu đã làm: chụp màn hình, xem từng ảnh, sửa, thêm ca E2E đo được. **Chụp ở chiều cao trang thật của laptop, không chỉ 720**: 1366×625 (màn 768 dòng) và 1280×570 (màn 1080p vẽ ở 150%), với thanh cuộn thật (đợt sáu). Đợt gần nhất (đợt bốn) chỉ thấy một lỗi (nút bài nghe chồng chữ ở khung hẹp). Màn chưa xem kỹ trong đợt bốn: Kho đề, Sổ ghi chú, Hướng dẫn, trang bài học Viết/Nói đang làm dở.
 7. Monitoring lỗi production (hiện chỉ có file báo lỗi do người dùng gửi), cập nhật dependency định kỳ, nội dung C1, ngân hàng đề độc lập, audio người thật cho các đề tự soạn.
@@ -165,7 +168,7 @@ Chạy `bash scripts/grading-eval/first-run.sh` (cần khóa; **tốn khoảng 1
 | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Nâng hạn mức chi tiêu Gemini                                                      | https://ai.studio/spend. Nên dùng một khóa riêng cho việc đo, hạn mức vừa đủ.                                                                                                                                                                                                          |
 | Đặt khóa cho môi trường làm việc của agent                                        | Menu môi trường (thanh tiêu đề phiên) → **Edit** → ô _Environment variables_: dòng `GEMINI_API_KEY=…` (hộp thoại không có mục "Network secrets"). Chỉ phiên **mở sau khi lưu** mới có khóa. Mạng: chọn mức _Custom_ và thêm `generativelanguage.googleapis.com` vào _Allowed domains_. |
-| Khóa và `GRADER_PASSCODE` trên Vercel                                             | Đã đặt cho trang live (khóa Vercel và khóa của môi trường làm việc là hai thứ tách nhau). Mã nên dài hơn 6 ký tự.                                                                                                                                                                      |
+| Khóa và `GRADER_PASSCODE` trên Vercel                                             | Đã đặt cho trang live (khóa Vercel và khóa của môi trường làm việc là hai thứ tách nhau). Mã **bắt buộc tối thiểu 12 ký tự** (`MIN_PASSCODE_LENGTH = 12`).                                                                |
 | Nghiệm thu thiết bị thật, đăng nhập thật                                          | Mục 7, P2.                                                                                                                                                                                                                                                                             |
 | Duyệt `APPROVED_REQUIREMENTS` và mẫu essay                                        | Mục 6.1.                                                                                                                                                                                                                                                                               |
 | Chặn build production khi CI chưa xanh                                            | Cần `MAY_CI_TOKEN` trên Vercel (xem `RELEASE-RUNBOOK.md`); chủ dự án đã chọn **không bật** cổng này.                                                                                                                                                                                   |
@@ -189,5 +192,5 @@ Chạy `bash scripts/grading-eval/first-run.sh` (cần khóa; **tốn khoảng 1
 | `docs/QUALITY.md`                                                                   | Nhật ký rà soát chất lượng, mới nhất ở trên cùng: mọi lỗi đã sửa, bằng chứng, giới hạn. |
 | `docs/PLAN-CHAM-AI.md`                                                              | Kế hoạch và quyết định chi tiết của chấm AI (thang, mô hình, quy trình, đợt 0–4).       |
 | `docs/PLAN-GHI-CHU.md`                                                              | Kế hoạch ghi chú/nháp/tô (đã làm xong).                                                 |
-| `docs/PRODUCTION-ROADMAP.md`, `RELEASE-RUNBOOK.md`, `UAT-DIEN-THOAI.md`             | Phát hành, phục hồi, nghiệm thu thiết bị.                                               |
+| `docs/PRODUCTION-ROADMAP.md`, `RELEASE-RUNBOOK.md`, `UAT-MAY-TINH.md`, `UAT-DIEN-THOAI.md` | Phát hành, phục hồi, nghiệm thu máy tính & điện thoại.                                  |
 | `docs/PRODUCT.md`, `PLAN-TIEP-THEO.md`, `AUDIT-2026-09-13.md`, `REVIEW-RESPONSE.md` | Bối cảnh sản phẩm và các lần rà soát cũ.                                                |

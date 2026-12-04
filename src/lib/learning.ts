@@ -360,6 +360,8 @@ export const paperRunSchema = z.looseObject({
   ),
   scratch: z.optional(scratchSchema),
   marks: z.optional(marksSchema),
+  /** Questions marked during the sitting to revisit before submitting. */
+  flagged: z.optional(z.array(limitedString(100)).check(z.maxLength(200))),
 });
 /**
  * Where a note was written. Loose on purpose, like the records a later release
@@ -393,6 +395,18 @@ export const noteSchema = z.looseObject({
   star: z.optional(z.boolean()),
   anchor: z.optional(noteAnchorSchema),
 });
+export const CUSTOM_WORD_PREFIX = "cw:";
+export const CUSTOM_WORD_LIMIT = 1000;
+export const customWordSchema = z.looseObject({
+  id: limitedString(100),
+  word: limitedString(80),
+  ipa: limitedString(80),
+  pos: z.optional(limitedString(40)),
+  meaning: limitedString(300),
+  example: limitedString(300),
+  topic: limitedString(140),
+  addedAt: z.iso.datetime(),
+});
 export const stateSchema = z
   .looseObject({
     version: z.literal(1),
@@ -406,6 +420,10 @@ export const stateSchema = z
     // to keep parsing, or it lands in the "damaged data" path instead.
     savedWords: z.optional(
       z.record(z.string(), z.object({ addedAt: z.iso.datetime() })),
+    ),
+    /** Words highlighted in passages/reviews and saved directly to the garden. */
+    customWords: z.optional(
+      z.array(customWordSchema).check(z.maxLength(CUSTOM_WORD_LIMIT)),
     ),
     /**
      * One copy of each lesson version the learner has actually worked, keyed
@@ -654,6 +672,97 @@ export function streak(attempts: Attempt[], now = new Date()): number {
     day = dayOffset(day, -1);
   }
   return count;
+}
+
+/** True when a finished paper-bank sitting actually contains learner work. */
+export function paperRunWorked(run: PaperRun): boolean {
+  if (!run.finishedAt) return false;
+  return (
+    Object.keys(run.answers).length > 0 ||
+    Object.values(run.essays).some((text) => text.trim().length > 0) ||
+    run.spoken.length > 0
+  );
+}
+
+/** Elapsed study seconds of a finished paper-bank sitting, bounded by section caps. */
+export function paperRunSeconds(run: PaperRun): number {
+  if (!paperRunWorked(run)) return 0;
+  const stageCount = run.only === undefined ? 4 : 1;
+  const ends = run.stageEnds ?? [];
+  if (ends.length === stageCount) {
+    let totalMs = 0;
+    for (let i = 0; i < ends.length; i++) {
+      const start = i === 0 ? run.startedAt : ends[i - 1];
+      totalMs += Math.min(60 * 60_000, Math.max(0, ends[i] - start));
+    }
+    return Math.round(totalMs / 1000);
+  }
+  const finishedMs = Date.parse(run.finishedAt!);
+  if (Number.isNaN(finishedMs)) return 0;
+  const capSeconds = (run.only === undefined ? 172 : 60) * 60;
+  return Math.min(
+    capSeconds,
+    Math.max(0, Math.round((finishedMs - run.startedAt) / 1000)),
+  );
+}
+
+/** Minutes studied on one Vietnam calendar day across lessons, timed exams, and paper sittings. */
+export function studyMinutesOnDay(state: StudyState, day: string): number {
+  const attemptSeconds = state.attempts
+    .filter((a) => localDay(a.date) === day)
+    .reduce((sum, a) => sum + a.seconds, 0);
+  const paperSeconds = (state.paperRuns ?? [])
+    .filter((run) => paperRunWorked(run) && localDay(run.finishedAt!) === day)
+    .reduce((sum, run) => sum + paperRunSeconds(run), 0);
+  return Math.round((attemptSeconds + paperSeconds) / 60);
+}
+
+/** Total study minutes across all completed lessons, timed exams, and paper sittings. */
+export function totalStudyMinutes(state: StudyState): number {
+  const attemptSeconds = state.attempts.reduce((sum, a) => sum + a.seconds, 0);
+  const paperSeconds = (state.paperRuns ?? []).reduce(
+    (sum, run) => sum + paperRunSeconds(run),
+    0,
+  );
+  return Math.round((attemptSeconds + paperSeconds) / 60);
+}
+
+/** True when the learner completed any lesson, timed exam, or worked paper sitting on `day`. */
+export function hasStudiedOnDay(state: StudyState, day: string): boolean {
+  return (
+    state.attempts.some((a) => localDay(a.date) === day) ||
+    (state.paperRuns ?? []).some(
+      (run) => paperRunWorked(run) && localDay(run.finishedAt!) === day,
+    )
+  );
+}
+
+/** Consecutive active study days across both library/exam attempts and paper-bank sittings. */
+export function studyStreak(state: StudyState, now = new Date()): number {
+  const days = new Set<string>([
+    ...state.attempts.map((a) => localDay(a.date)),
+    ...(state.paperRuns ?? [])
+      .filter(paperRunWorked)
+      .map((run) => localDay(run.finishedAt!)),
+  ]);
+  let day = localDay(now);
+  if (!days.has(day)) day = dayOffset(day, -1);
+  let count = 0;
+  while (days.has(day)) {
+    count++;
+    day = dayOffset(day, -1);
+  }
+  return count;
+}
+
+/** True when she has completed at least one timed exam sitting (`/exam` or full `/papers`). */
+export function hasSatTimedExam(state: StudyState): boolean {
+  return (
+    state.attempts.some((attempt) => attempt.id.startsWith("exam:")) ||
+    (state.paperRuns ?? []).some(
+      (run) => paperRunWorked(run) && run.only === undefined,
+    )
+  );
 }
 export function daysUntil(date: string, now = new Date()) {
   if (!date) return null;
@@ -928,9 +1037,7 @@ export function examWeekPlan(
   const dueWords = dueVocabulary(state, now).length;
   const dueMistakes = mistakes(state, now).filter((item) => item.due).length;
   const weak = weakQuestionTypes(state).slice(0, 2);
-  const satExam = state.attempts.some((attempt) =>
-    attempt.id.startsWith("exam:"),
-  );
+  const satExam = hasSatTimedExam(state);
   const minutes = state.profile.dailyMinutes;
   const thisWeek: string[] = [];
   const key =
@@ -1016,22 +1123,41 @@ export function milestones(state: StudyState, now = new Date()): Milestone[] {
   const history = [...state.attempts].sort(
     (a, b) => Date.parse(a.date) - Date.parse(b.date),
   );
-  const days = streak(state.attempts, now);
-  const last = history.at(-1);
-  if (days >= STREAK_MILESTONE_DAYS && last)
+  const workedPapers = (state.paperRuns ?? [])
+    .filter(paperRunWorked)
+    .sort((a, b) => Date.parse(a.finishedAt!) - Date.parse(b.finishedAt!));
+  const days = studyStreak(state, now);
+  const lastDate = [
+    ...(history.at(-1) ? [history.at(-1)!.date] : []),
+    ...(workedPapers.at(-1)?.finishedAt
+      ? [workedPapers.at(-1)!.finishedAt!]
+      : []),
+  ]
+    .sort((a, b) => Date.parse(a) - Date.parse(b))
+    .at(-1);
+  if (days >= STREAK_MILESTONE_DAYS && lastDate)
     found.push({
       id: `streak:${days}`,
       title: `${days} ngày liên tiếp có mặt`,
-      detail: `Buổi gần nhất: ${localDay(last.date)}.`,
-      date: last.date,
+      detail: `Buổi gần nhất: ${localDay(lastDate)}.`,
+      date: lastDate,
     });
-  const firstExam = history.find((attempt) => attempt.id.startsWith("exam:"));
-  if (firstExam)
+  const firstExamDate = [
+    ...(history.find((attempt) => attempt.id.startsWith("exam:"))
+      ? [history.find((attempt) => attempt.id.startsWith("exam:"))!.date]
+      : []),
+    ...(workedPapers.find((run) => run.only === undefined)?.finishedAt
+      ? [workedPapers.find((run) => run.only === undefined)!.finishedAt!]
+      : []),
+  ]
+    .sort((a, b) => Date.parse(a) - Date.parse(b))
+    .at(0);
+  if (firstExamDate)
     found.push({
       id: "exam:first",
       title: "Đã hoàn thành một đề có giờ",
-      detail: `Lần đầu vào phòng thi thử: ${localDay(firstExam.date)}.`,
-      date: firstExam.date,
+      detail: `Lần đầu vào phòng thi thử: ${localDay(firstExamDate)}.`,
+      date: firstExamDate,
     });
   // A question type she used to get wrong and then answered without a single
   // mistake. Both halves have to be real: the earlier error and the clean run.
@@ -1148,7 +1274,10 @@ export type SavedWord = {
 };
 export function savedWords(state: StudyState): SavedWord[] {
   return Object.entries(state.savedWords ?? {})
-    .filter(([questionId]) => wordCards[questionId])
+    .filter(
+      ([questionId]) =>
+        wordCards[questionId] && !wordHasAuthoredCard(questionId),
+    )
     .map(([questionId, saved]) => ({
       id: `${SAVED_WORD_PREFIX}${questionId}`,
       questionId,
@@ -1196,6 +1325,133 @@ export function removeSavedWord(
   const reviews = { ...state.reviews };
   delete reviews[`${SAVED_WORD_PREFIX}${questionId}`];
   return { ...state, savedWords: rest, reviews };
+}
+
+export type CustomWord = z.infer<typeof customWordSchema>;
+
+export function customWordId(word: string) {
+  return `${CUSTOM_WORD_PREFIX}${word.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 80)}`;
+}
+
+/**
+ * Words highlighted by the learner while reading or reviewing, deduplicated
+ * against cards already open in the authored or mistake-saved deck.
+ */
+export function customWords(state: StudyState): CustomWord[] {
+  const taken = new Set(
+    [...openVocabulary(state), ...savedWords(state)].map((card) =>
+      card.word.trim().toLowerCase(),
+    ),
+  );
+  return [...(state.customWords ?? [])]
+    .filter((entry) => !taken.has(entry.word.trim().toLowerCase()))
+    .sort((a, b) => Date.parse(a.addedAt) - Date.parse(b.addedAt));
+}
+
+export function findDeckWord(
+  state: StudyState,
+  word: string,
+): DeckCard | undefined {
+  const norm = word.trim().toLowerCase().replace(/\s+/g, " ");
+  return vocabularyDeck(state).find(
+    (card) => card.word.trim().toLowerCase() === norm,
+  );
+}
+
+export function addCustomWord(
+  state: StudyState,
+  input: {
+    word: string;
+    ipa?: string;
+    pos?: string;
+    meaning: string;
+    example?: string;
+    topic?: string;
+  },
+  now = new Date(),
+): {
+  state: StudyState;
+  status: "added" | "updated" | "exists" | "full" | "invalid";
+  card?: DeckCard;
+} {
+  const word = input.word.trim().replace(/\s+/g, " ").slice(0, 80);
+  const meaning = input.meaning.trim().replace(/\s+/g, " ").slice(0, 300);
+  if (!word || !meaning) return { state, status: "invalid" };
+
+  const existingDeck = findDeckWord(state, word);
+  if (existingDeck && !existingDeck.id.startsWith(CUSTOM_WORD_PREFIX)) {
+    return { state, status: "exists", card: existingDeck };
+  }
+
+  const id = customWordId(word);
+  const currentList = state.customWords ?? [];
+  const existingIndex = currentList.findIndex(
+    (item) =>
+      item.id === id || item.word.trim().toLowerCase() === word.toLowerCase(),
+  );
+  if (existingIndex >= 0) {
+    const updated: CustomWord = {
+      ...currentList[existingIndex],
+      meaning,
+      ...(input.example?.trim()
+        ? { example: input.example.trim().slice(0, 280) }
+        : {}),
+    };
+    const nextList = currentList.map((item, idx) =>
+      idx === existingIndex ? updated : item,
+    );
+    return {
+      state: { ...state, customWords: nextList },
+      status: "updated",
+      card: updated,
+    };
+  }
+
+  if (currentList.length >= CUSTOM_WORD_LIMIT) {
+    return { state, status: "full" };
+  }
+
+  const created: CustomWord = {
+    id,
+    word,
+    ipa: (input.ipa ?? "").trim().slice(0, 80),
+    ...(input.pos?.trim() ? { pos: input.pos.trim().slice(0, 40) } : {}),
+    meaning,
+    example: (input.example?.trim() || word).slice(0, 280),
+    topic: (input.topic?.trim() || "Từ tra trong bài").slice(0, 140),
+    addedAt: now.toISOString(),
+  };
+  return {
+    state: { ...state, customWords: [...currentList, created] },
+    status: "added",
+    card: created,
+  };
+}
+
+export function updateCustomWordMeaning(
+  state: StudyState,
+  id: string,
+  meaning: string,
+): StudyState {
+  const clean = meaning.trim().replace(/\s+/g, " ").slice(0, 300);
+  if (!clean || !state.customWords?.some((w) => w.id === id)) return state;
+  return {
+    ...state,
+    customWords: state.customWords.map((w) =>
+      w.id === id ? { ...w, meaning: clean } : w,
+    ),
+  };
+}
+
+export function removeCustomWord(state: StudyState, id: string): StudyState {
+  if (!state.customWords?.some((w) => w.id === id)) return state;
+  const nextCustom = state.customWords.filter((w) => w.id !== id);
+  const reviews = { ...state.reviews };
+  delete reviews[id];
+  const next: StudyState = { ...state, reviews };
+  if (nextCustom.length) next.customWords = nextCustom;
+  else delete next.customWords;
+  return next;
 }
 /**
  * Sittings of the timed room, and what can honestly be compared between them.
@@ -1319,14 +1575,18 @@ export function openVocabulary(state: StudyState): Vocabulary[] {
   return vocabulary.filter((word) => !word.source || met.has(word.source));
 }
 /** A card in the garden: one of the authored ones, or one she added. */
-export type DeckCard = Vocabulary | SavedWord;
+export type DeckCard = Vocabulary | SavedWord | CustomWord;
 /**
  * Everything the garden shows her. The home screen, the week plan and the
  * ten-minute session count from this too: counting only the authored cards
  * left them saying "0 từ" while the garden itself had five of her own due.
  */
 export function vocabularyDeck(state: StudyState): DeckCard[] {
-  return [...openVocabulary(state), ...savedWords(state)];
+  return [
+    ...openVocabulary(state),
+    ...savedWords(state),
+    ...customWords(state),
+  ];
 }
 /** The cards to meet now: never seen, or past their due time. */
 export function dueVocabulary(
@@ -2162,11 +2422,10 @@ export function advanceExam(
       })
       .map((entry) => ({
         ...entry,
-        // The full exam's essay is worth twice the email's time.
+        // The full exam's essay (the second writing slot) is worth twice the email's time.
         weight:
           stage.skill === "writing" &&
-          current.mode === "full" &&
-          entry.lessonId === "writing-essay"
+          stage.lessonIds.indexOf(entry.lessonId) === 1
             ? 2
             : 1,
       }));

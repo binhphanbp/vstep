@@ -310,7 +310,7 @@ def add_cover(doc):
     figures = current_figures()
     metadata = [
         ("Ngày cập nhật", figures["updated"]),
-        ("Mốc đánh giá", "Bản năm đề nhập 07/10/2026"),
+        ("Mốc đánh giá", f"Rà soát toàn diện {figures['updated']}"),
         ("Nhánh", "main"),
         ("Repository", "https://github.com/binhphanbp/vstep"),
         ("HTTPS pilot", "https://vstep-turtle.vercel.app"),
@@ -347,7 +347,7 @@ def add_cover(doc):
     p.paragraph_format.line_spacing = 1.35
     add_inline(
         p,
-        "Bản code có năm đề nhập đủ bốn kỹ năng và hai đề tự biên soạn. Cả năm đề nhập có 375 khóa đáp án Nghe/Đọc; đề 131 thiếu đáp án và transcript nên đã được gỡ. 105 MP3 được đóng gói cùng ứng dụng. Viết và Nói lưu bài nhưng chưa được chấm tự động; bản ghi micro cần tải riêng. Bộ kiểm thử local trước khi phát hành gồm "
+        "Bản code có năm đề nhập đủ bốn kỹ năng, hai đề tự biên soạn, từ điển Anh–Việt hai tầng bôi đen tại chỗ và hướng dẫn trực quan Rùa nhỏ. Cả năm đề nhập có 375 khóa đáp án Nghe/Đọc; đề 131 thiếu đáp án và transcript nên đã được gỡ. 105 MP3 được đóng gói cùng ứng dụng. Viết và Nói lưu bài, có mẫu đối chiếu và hỗ trợ chấm ước lượng tùy chọn bằng AI (Gemini); bản ghi micro cần tải riêng. Bộ kiểm thử local trước khi phát hành gồm "
         + figures["unit"]
         + " unit test và "
         + figures["e2e"]
@@ -355,7 +355,7 @@ def add_cover(doc):
         + figures["routes"]
         + " route và axe trên "
         + figures["screens"]
-        + " màn. Migration gia cố quyền ghi cloud đã áp dụng trên Supabase production. PR #38 và smoke HTTPS đã đạt cho commit ứng dụng ff8faef; đồng bộ hai thiết bị, micro thật và thẩm định học liệu vẫn cần xác nhận; sáu đề nhập chỉ dùng học cá nhân của chủ dự án.",
+        + " màn. Migration gia cố quyền ghi cloud đã áp dụng trên Supabase production. PR #38 và smoke HTTPS đã đạt cho commit ứng dụng ff8faef; đồng bộ hai thiết bị, micro thật và thẩm định học liệu vẫn cần xác nhận; năm đề nhập chỉ dùng học cá nhân của chủ dự án.",
         11,
         INK,
     )

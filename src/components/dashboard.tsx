@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useSyncExternalStore } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -29,12 +30,33 @@ import {
   QUICK_SESSION_MINUTES,
   vocabularyDeck,
   dueVocabulary,
+  studyMinutesOnDay,
+  hasStudiedOnDay,
 } from "@/lib/learning";
 import { skillNames, type Skill } from "@/lib/content";
 import { SkillIcon } from "./icons";
+import { TurtleMascot } from "./guided-tour";
+import { readSeenTours, requestGuidedTour } from "@/lib/tour";
 import { useNow } from "@/lib/use-now";
+
+function subscribeHomeTourSeen(onChange: () => void) {
+  window.addEventListener("may:tour-seen", onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener("may:tour-seen", onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+function getHomeTourSeen() {
+  return readSeenTours().has("home");
+}
 export function Dashboard() {
   const { state, update } = useStudy();
+  const homeTourSeen = useSyncExternalStore(
+    subscribeHomeTourSeen,
+    getHomeTourSeen,
+    () => true,
+  );
   const now = useNow();
   const plan = todayPlan(state, new Date(now));
   // Only once there is nothing new left in the library; null the rest of the
@@ -49,9 +71,8 @@ export function Dashboard() {
   const nextLesson = plan.lessons.find(
     (l) => !todayAttempts.some((a) => a.lessonId === l.id),
   );
-  const learnedMinutes = Math.round(
-    todayAttempts.reduce((s, a) => s + a.seconds, 0) / 60,
-  );
+  const learnedMinutes = studyMinutesOnDay(state, today);
+  const studiedToday = hasStudiedOnDay(state, today);
   const deck = vocabularyDeck(state);
   const due = dueVocabulary(state, now).length;
   const week = Array.from({ length: 7 }, (_, i) => dayOffset(today, i - 6));
@@ -115,24 +136,37 @@ export function Dashboard() {
                     ? `Buổi học ${plan.budget} phút đã được gợi ý theo mục tiêu của ${state.profile.name}. Một bài nhỏ cũng là một bước tiến.`
                     : `Góc học này được làm riêng cho ${state.profile.name}. Chọn mục tiêu, tìm nhịp học vừa sức và bắt đầu từ một bài nhỏ.`}
               </p>
-              <Link
-                href={
-                  state.profile.onboarded
+              <div className="welcome-actions">
+                <Link
+                  href={
+                    state.profile.onboarded
+                      ? nextLesson
+                        ? `/practice/${nextLesson.id}`
+                        : "/progress"
+                      : "/settings"
+                  }
+                  prefetch={false}
+                  className="button primary"
+                >
+                  {state.profile.onboarded
                     ? nextLesson
-                      ? `/practice/${nextLesson.id}`
-                      : "/progress"
-                    : "/settings"
-                }
-                prefetch={false}
-                className="button primary"
-              >
-                {state.profile.onboarded
-                  ? nextLesson
-                    ? "Bắt đầu buổi học"
-                    : "Nhìn lại buổi học"
-                  : "Thiết kế hành trình của mình"}
-                <ArrowRight size={17} />
-              </Link>
+                      ? "Bắt đầu buổi học"
+                      : "Nhìn lại buổi học"
+                    : "Thiết kế hành trình của mình"}
+                  <ArrowRight size={17} />
+                </Link>
+                <button
+                  type="button"
+                  className="button secondary welcome-tour-btn"
+                  onClick={() => requestGuidedTour("home")}
+                >
+                  <TurtleMascot pose="wave" className="welcome-turtle-icon" />
+                  <span>Hướng dẫn nhanh</span>
+                  {!homeTourSeen && (
+                    <span className="welcome-tour-dot" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
               <span className="welcome-foot">
                 <Heart size={13} />
                 Chậm mà chắc. {state.profile.name} luôn có thể thử lại.
@@ -140,6 +174,7 @@ export function Dashboard() {
             </div>
             <div
               className="goal-orbit"
+              role="img"
               aria-label={`Mục tiêu ${state.profile.target}`}
             >
               <div className="orbit-ring outer" />
@@ -230,9 +265,13 @@ export function Dashboard() {
                         : "Chưa có thẻ từ nào đến hạn"}
                     </strong>
                     <span>
-                      {quick.words.length
-                        ? quick.words.map((word) => word.word).join(" · ")
-                        : "Ghé vườn từ vựng nếu còn sức"}
+                      {quick.words.length ? (
+                        <span lang="en">
+                          {quick.words.map((word) => word.word).join(" · ")}
+                        </span>
+                      ) : (
+                        "Ghé vườn từ vựng nếu còn sức"
+                      )}
                     </span>
                   </Link>
                 </li>
@@ -244,9 +283,14 @@ export function Dashboard() {
                         : "Chưa có lỗi nào đến hạn ôn"}
                     </strong>
                     <span>
-                      {quick.mistake
-                        ? `${quick.mistake.lesson.title} · sai ${quick.mistake.wrongCount} lần`
-                        : "Sổ lỗi đang trống, nghỉ sớm cũng được"}
+                      {quick.mistake ? (
+                        <>
+                          <span lang="en">{quick.mistake.lesson.title}</span> ·
+                          sai {quick.mistake.wrongCount} lần
+                        </>
+                      ) : (
+                        "Sổ lỗi đang trống, nghỉ sớm cũng được"
+                      )}
                     </span>
                   </Link>
                 </li>
@@ -427,9 +471,7 @@ export function Dashboard() {
             </div>
             <div className="week-days">
               {week.map((day, i) => {
-                const active = state.attempts.some(
-                  (a) => localDay(a.date) === day,
-                );
+                const active = hasStudiedOnDay(state, day);
                 return (
                   <div key={day}>
                     <span>
@@ -447,7 +489,7 @@ export function Dashboard() {
               })}
             </div>
             <p className="small-note">
-              {todayAttempts.length
+              {studiedToday
                 ? `${state.profile.name} đã dành thời gian cho mình hôm nay. Tốt lắm!`
                 : "Bắt đầu chuỗi ngày của mình từ hôm nay nhé."}
             </p>

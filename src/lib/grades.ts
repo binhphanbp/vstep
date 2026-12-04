@@ -36,7 +36,7 @@ const criterionSchema = z.looseObject({
   high: count,
   runs: count,
   unsure: z.boolean(),
-  band: short(20),
+  band: z.enum(["below-b1", "b1", "b2", "c1"]),
   evidence: z.array(short(700)).check(z.maxLength(8)),
   whyNotHigher: short(1000),
   whyNotLower: short(1000),

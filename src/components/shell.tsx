@@ -24,7 +24,8 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useStudy } from "./study-provider";
 import { watchErrors } from "@/lib/error-log";
-import { streak, daysUntil, todayPlan } from "@/lib/learning";
+import { studyStreak, daysUntil, todayPlan } from "@/lib/learning";
+import { TOUR_OPEN_EVENT, requestGuidedTour } from "@/lib/tour";
 const nav = [
   { href: "/", label: "Góc học hôm nay", icon: LayoutDashboard },
   { href: "/journey", label: "Lộ trình của mình", icon: Route },
@@ -48,8 +49,31 @@ export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { state, ready, storageError } = useStudy();
   const [mobile, setMobile] = useState(false);
+  const [drawerAnimating, setDrawerAnimating] = useState(false);
   const sidebar = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const prevPath = useRef(pathname);
+  const openDrawer = () => {
+    setDrawerAnimating(true);
+    setMobile(true);
+  };
+  const closeDrawer = () => {
+    if (mobile) setDrawerAnimating(true);
+    setMobile(false);
+  };
+  useEffect(() => {
+    if (prevPath.current === pathname) return;
+    prevPath.current = pathname;
+    if (!window.location.hash) {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    }
+    if (
+      document.activeElement instanceof HTMLElement &&
+      sidebar.current?.contains(document.activeElement)
+    ) {
+      document.activeElement.blur();
+    }
+  }, [pathname]);
   // Keep the last few runtime errors on the device so the bug report button
   // in Settings has something factual to carry.
   useEffect(() => watchErrors(), []);
@@ -106,6 +130,14 @@ export function Shell({ children }: { children: ReactNode }) {
   }, [ready, state]);
   useEffect(() => {
     if (!mobile) return;
+    const desktopMedia = window.matchMedia("(min-width: 801px)");
+    if (desktopMedia.matches) {
+      const reset = window.requestAnimationFrame(() => {
+        setDrawerAnimating(false);
+        setMobile(false);
+      });
+      return () => window.cancelAnimationFrame(reset);
+    }
     const previousOverflow = document.body.style.overflow;
     const trigger = menuButton.current;
     document.body.style.overflow = "hidden";
@@ -114,12 +146,32 @@ export function Shell({ children }: { children: ReactNode }) {
         sidebar.current?.querySelectorAll<HTMLElement>("a[href],button") ?? [],
       ).filter((element) => element.offsetParent !== null);
     links()[0]?.focus();
+    const onDesktopChange = (event: MediaQueryListEvent) => {
+      if (event.matches) {
+        setDrawerAnimating(false);
+        setMobile(false);
+      }
+    };
+    const onTourOpen = () => {
+      setDrawerAnimating(true);
+      setMobile(false);
+    };
     const keydown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMobile(false);
+      if (event.key === "Escape") {
+        setDrawerAnimating(true);
+        setMobile(false);
+        return;
+      }
       if (event.key !== "Tab") return;
       const items = links();
+      if (!items.length) return;
       const first = items[0];
       const last = items[items.length - 1];
+      if (!sidebar.current?.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+        return;
+      }
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last?.focus();
@@ -128,11 +180,17 @@ export function Shell({ children }: { children: ReactNode }) {
         first?.focus();
       }
     };
+    desktopMedia.addEventListener("change", onDesktopChange);
+    window.addEventListener(TOUR_OPEN_EVENT, onTourOpen);
     window.addEventListener("keydown", keydown);
     return () => {
       document.body.style.overflow = previousOverflow;
+      desktopMedia.removeEventListener("change", onDesktopChange);
+      window.removeEventListener(TOUR_OPEN_EVENT, onTourOpen);
       window.removeEventListener("keydown", keydown);
-      trigger?.focus();
+      if (!window.matchMedia("(min-width: 801px)").matches) {
+        trigger?.focus();
+      }
     };
   }, [mobile]);
   const current = nav.find((n) =>
@@ -149,20 +207,15 @@ export function Shell({ children }: { children: ReactNode }) {
           type="button"
           className="sidebar-scrim"
           aria-label="Đóng menu"
-          onClick={() => setMobile(false)}
+          onClick={closeDrawer}
         />
       )}
       <aside
         ref={sidebar}
-        className={`sidebar ${mobile ? "open" : ""}`}
+        className={`sidebar ${mobile ? "open" : ""} ${drawerAnimating ? "animating" : ""}`.trim()}
         aria-label="Menu của Mây"
       >
-        <Link
-          className="brand"
-          href="/"
-          prefetch={false}
-          onClick={() => setMobile(false)}
-        >
+        <Link className="brand" href="/" prefetch={false} onClick={closeDrawer}>
           <span className="brand-mark">
             <Cloud size={30} fill="currentColor" />
           </span>
@@ -175,7 +228,7 @@ export function Shell({ children }: { children: ReactNode }) {
           type="button"
           className="mobile-close icon-button"
           aria-label="Đóng menu"
-          onClick={() => setMobile(false)}
+          onClick={closeDrawer}
         >
           <X />
         </button>
@@ -188,7 +241,7 @@ export function Shell({ children }: { children: ReactNode }) {
               key={item.href}
               href={item.href}
               prefetch={false}
-              onClick={() => setMobile(false)}
+              onClick={closeDrawer}
               className={`nav-item ${current?.href === item.href ? "active" : ""}`}
               aria-current={current?.href === item.href ? "page" : undefined}
             >
@@ -212,7 +265,7 @@ export function Shell({ children }: { children: ReactNode }) {
             className={`nav-item ${pathname === "/guide" ? "active" : ""}`}
             href="/guide"
             prefetch={false}
-            onClick={() => setMobile(false)}
+            onClick={closeDrawer}
           >
             <CircleHelp size={19} />
             Cẩm nang VSTEP
@@ -221,7 +274,7 @@ export function Shell({ children }: { children: ReactNode }) {
             className={`nav-item ${pathname === "/settings" ? "active" : ""}`}
             href="/settings"
             prefetch={false}
-            onClick={() => setMobile(false)}
+            onClick={closeDrawer}
           >
             <Settings size={19} />
             Cài đặt của mình
@@ -230,7 +283,7 @@ export function Shell({ children }: { children: ReactNode }) {
             href="/settings"
             className="profile-link"
             prefetch={false}
-            onClick={() => setMobile(false)}
+            onClick={closeDrawer}
           >
             <span className="avatar">
               {/* By code point: an emoji first letter is two UTF-16 units. */}
@@ -256,7 +309,7 @@ export function Shell({ children }: { children: ReactNode }) {
               ref={menuButton}
               aria-expanded={mobile}
               aria-label="Mở menu"
-              onClick={() => setMobile(true)}
+              onClick={openDrawer}
             >
               <Menu />
             </button>
@@ -265,9 +318,23 @@ export function Shell({ children }: { children: ReactNode }) {
             <strong>{current?.label ?? otherLabel(pathname)}</strong>
           </div>
           <div className="topbar-right">
+            {!(
+              pathname.startsWith("/exam") &&
+              Boolean(state.exam && !state.exam.finished)
+            ) && (
+              <button
+                type="button"
+                className="tour-trigger"
+                aria-label="Xem hướng dẫn trang này"
+                onClick={() => requestGuidedTour()}
+              >
+                <CircleHelp size={15} />
+                <span className="tour-trigger-label">Hướng dẫn</span>
+              </button>
+            )}
             <span className="streak-pill">
               <Flame size={16} />
-              {streak(state.attempts)} ngày
+              {studyStreak(state)} ngày
             </span>
             <Link className="target-pill" href="/settings" prefetch={false}>
               <span className="status-dot" />

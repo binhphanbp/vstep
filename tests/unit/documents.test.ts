@@ -113,6 +113,14 @@ describe("the documents say what the code says", () => {
       /production build (\d+) route/,
     ))
       expect(stated).toBe(routes);
+    // Keep HANDOVER.md tech-stack table synced with package.json versions.
+    const pkg = JSON.parse(
+      readFileSync(join(process.cwd(), "package.json"), "utf8"),
+    ) as { dependencies: Record<string, string> };
+    const nextVer = pkg.dependencies.next.replace(/^\^/, "");
+    const zodVer = pkg.dependencies.zod.replace(/^\^/, "");
+    expect(doc("HANDOVER.md")).toContain(`Next.js ${nextVer}`);
+    expect(doc("HANDOVER.md")).toContain(`Zod Mini ${zodVer}`);
   });
   it("keeps the product brief in step with the bank and the planner", () => {
     // PRODUCT.md was the one document no test read, and it had drifted the

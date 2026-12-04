@@ -1,5 +1,6 @@
 import { ArrowUpRight, BookOpen, MapPin } from "lucide-react";
-import { sources } from "@/lib/content";
+import { sources, type Skill } from "@/lib/content";
+import { SkillIcon } from "@/components/icons";
 export const metadata = { title: "Cẩm nang VSTEP tại TP.HCM" };
 export default function Page() {
   return (
@@ -25,7 +26,7 @@ export default function Page() {
             công bố và đối chiếu với nguồn tại ĐH Sư phạm TP.HCM ngày
             10/09/2026. Kiểm tra hướng dẫn của kỳ thi bạn đăng ký.
           </p>
-          <div className="table-scroll">
+          <div className="table-scroll guide-table-wrap">
             <table className="guide-table">
               <thead>
                 <tr>
@@ -36,17 +37,23 @@ export default function Page() {
               </thead>
               <tbody>
                 <tr>
-                  <td>Listening</td>
+                  <td>
+                    <strong>Listening</strong>
+                  </td>
                   <td>Khoảng 40 phút</td>
                   <td>35 câu trắc nghiệm, 3 phần</td>
                 </tr>
                 <tr>
-                  <td>Reading</td>
+                  <td>
+                    <strong>Reading</strong>
+                  </td>
                   <td>60 phút</td>
                   <td>40 câu, 4 bài đọc; tổng khoảng 1.900–2.500 từ</td>
                 </tr>
                 <tr>
-                  <td>Writing</td>
+                  <td>
+                    <strong>Writing</strong>
+                  </td>
                   <td>60 phút</td>
                   <td>
                     Thư/email khoảng 120 từ (1/3 điểm) và essay khoảng 250 từ
@@ -54,7 +61,9 @@ export default function Page() {
                   </td>
                 </tr>
                 <tr>
-                  <td>Speaking</td>
+                  <td>
+                    <strong>Speaking</strong>
+                  </td>
                   <td>12 phút</td>
                   <td>
                     Tương tác xã hội, thảo luận giải pháp, phát triển chủ đề
@@ -120,27 +129,36 @@ export default function Page() {
         </div>
         <section className="panel">
           <h2>Học với Mây thế nào cho hiệu quả?</h2>
-          <div className="form-grid" style={{ marginTop: 18 }}>
-            {[
-              {
-                title: "Nghe: hiểu vì sao mình bỏ lỡ",
-                text: "Làm trước khi đọc bản chép lời. Sau đó tìm đúng chỗ đã nghe nhầm: âm nối, từ khoá hay thông tin được sửa lại.",
-              },
-              {
-                title: "Đọc: tìm bằng chứng",
-                text: "Mỗi đáp án cần có một câu hoặc một ý trong bài hỗ trợ. Đừng chọn chỉ vì một từ xuất hiện giống hệt câu hỏi.",
-              },
-              {
-                title: "Viết: đủ ý trước, hay sau",
-                text: "Lập dàn ý theo yêu cầu đề. Viết xong mới rà bố cục, từ vựng và ngữ pháp. Nhờ giáo viên phản hồi một vài bài để phát hiện lỗi mình chưa tự thấy.",
-              },
-              {
-                title: "Nói: ghi lại, nghe lại, thử lại",
-                text: "Trả lời trực tiếp rồi mở rộng bằng lý do và ví dụ. Mỗi lần nghe lại chỉ chọn một điểm cần cải thiện, rồi ghi bản mới.",
-              },
-            ].map((item) => (
-              <div key={item.title}>
-                <h3>{item.title}</h3>
+          <div className="form-grid guide-methods">
+            {(
+              [
+                {
+                  skill: "listening" as Skill,
+                  title: "Nghe: hiểu vì sao mình bỏ lỡ",
+                  text: "Làm trước khi đọc bản chép lời. Sau đó tìm đúng chỗ đã nghe nhầm: âm nối, từ khoá hay thông tin được sửa lại.",
+                },
+                {
+                  skill: "reading" as Skill,
+                  title: "Đọc: tìm bằng chứng",
+                  text: "Mỗi đáp án cần có một câu hoặc một ý trong bài hỗ trợ. Đừng chọn chỉ vì một từ xuất hiện giống hệt câu hỏi.",
+                },
+                {
+                  skill: "writing" as Skill,
+                  title: "Viết: đủ ý trước, hay sau",
+                  text: "Lập dàn ý theo yêu cầu đề. Viết xong mới rà bố cục, từ vựng và ngữ pháp. Nhờ giáo viên phản hồi một vài bài để phát hiện lỗi mình chưa tự thấy.",
+                },
+                {
+                  skill: "speaking" as Skill,
+                  title: "Nói: ghi lại, nghe lại, thử lại",
+                  text: "Trả lời trực tiếp rồi mở rộng bằng lý do và ví dụ. Mỗi lần nghe lại chỉ chọn một điểm cần cải thiện, rồi ghi bản mới.",
+                },
+              ] as const
+            ).map((item) => (
+              <div className="guide-method-card" key={item.title}>
+                <div className="guide-method-head">
+                  <SkillIcon skill={item.skill} size={18} />
+                  <h3>{item.title}</h3>
+                </div>
                 <p className="help-copy">{item.text}</p>
               </div>
             ))}

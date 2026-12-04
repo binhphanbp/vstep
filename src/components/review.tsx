@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   CheckCircle2,
@@ -12,15 +12,19 @@ import {
 } from "lucide-react";
 
 import {
+  CUSTOM_WORD_PREFIX,
   addSavedWord,
+  customWords,
   dueLabel,
   lessonForType,
   mistakes,
   questionTypeStats,
+  removeCustomWord,
   removeSavedWord,
   savedWords,
   scheduleReview,
   TYPE_EVIDENCE_MINIMUM,
+  updateCustomWordMeaning,
   wordCardFor,
   vocabularyDeck,
   dueVocabulary,
@@ -37,15 +41,20 @@ import { lessonQuestionPlace } from "@/lib/note-anchors";
 import { AudioPlayer } from "./audio-tools";
 /** The clock, read by handlers (kept out of the component body). */
 const clockNow = () => Date.now();
+/** Held until `end` so Chrome does not garbage-collect a word mid-utterance. */
+const speakingWords = new Set<SpeechSynthesisUtterance>();
+
 export function VocabularyPage() {
   const { state, update, toast } = useStudy();
   const [flipped, setFlipped] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<"review" | "all">("review");
-  // Cards she added from her own vocabulary mistakes sit in the same deck and
-  // follow the same schedule; only the label says where they came from.
-  const mine = savedWords(state);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingText, setEditingText] = useState("");
+  // Cards she added from mistakes or by highlighting words in passages sit in
+  // the same deck and follow the same schedule; only the label says where they came from.
+  const mine = [...savedWords(state), ...customWords(state)];
   // Cards quoting a lesson appear once that lesson has been worked.
   const deck = vocabularyDeck(state);
   const waiting = vocabulary.length - openVocabulary(state).length;
@@ -72,40 +81,120 @@ export function VocabularyPage() {
     holding.current = Boolean(card);
   });
   useEffect(() => {
+    window.speechSynthesis?.getVoices();
     const tick = setInterval(() => {
       if (!holding.current) setNow(Date.now());
     }, 30000);
     return () => {
       clearInterval(tick);
       window.speechSynthesis?.cancel();
+      speakingWords.clear();
     };
   }, []);
-  function rate(quality: "again" | "hard" | "good" | "easy") {
-    if (!card) return;
-    update((s) => ({
-      ...s,
-      reviews: {
-        ...s.reviews,
-        [card.id]: scheduleReview(s.reviews[card.id], quality),
-      },
-    }));
-    setFlipped(false);
-    // The next card is chosen from the clock as it is now.
-    setNow(clockNow());
-  }
-  function speak(word: string) {
-    if (!window.speechSynthesis) {
-      toast("Trình duyệt chưa hỗ trợ giọng đọc.");
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const voice = new SpeechSynthesisUtterance(word);
-    voice.lang = "en-GB";
-    voice.rate = 0.85;
-    voice.onerror = () =>
-      toast("Không phát được âm thanh. Kiểm tra giọng đọc của trình duyệt.");
-    window.speechSynthesis.speak(voice);
-  }
+  const rate = useCallback(
+    (quality: "again" | "hard" | "good" | "easy") => {
+      if (!card) return;
+      update((s) => ({
+        ...s,
+        reviews: {
+          ...s.reviews,
+          [card.id]: scheduleReview(s.reviews[card.id], quality),
+        },
+      }));
+      setFlipped(false);
+      // The next card is chosen from the clock as it is now.
+      setNow(clockNow());
+    },
+    [card, update],
+  );
+  const speak = useCallback(
+    (word: string) => {
+      if (!window.speechSynthesis) {
+        toast("Trình duyệt chưa hỗ trợ giọng đọc.");
+        return;
+      }
+      window.speechSynthesis.cancel();
+      speakingWords.clear();
+      const utterance = new SpeechSynthesisUtterance(word);
+      const englishVoice = window.speechSynthesis
+        .getVoices()
+        .find((v) => v.lang.toLowerCase().startsWith("en"));
+      utterance.lang = "en-GB";
+      try {
+        if (englishVoice) utterance.voice = englishVoice;
+      } catch {
+        // Synthetic or extension-shimmed voice objects may not be native SpeechSynthesisVoice instances.
+      }
+      utterance.rate = 0.85;
+      utterance.onend = () => {
+        speakingWords.delete(utterance);
+      };
+      utterance.onerror = (event) => {
+        speakingWords.delete(utterance);
+        if (event.error !== "interrupted" && event.error !== "canceled")
+          toast(
+            "Không phát được âm thanh. Kiểm tra giọng đọc của trình duyệt.",
+          );
+      };
+      speakingWords.add(utterance);
+      try {
+        window.speechSynthesis.speak(utterance);
+      } catch {
+        speakingWords.delete(utterance);
+        toast("Không phát được âm thanh. Kiểm tra giọng đọc của trình duyệt.");
+      }
+    },
+    [toast],
+  );
+  useEffect(() => {
+    if (mode !== "review" || !card) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (document.querySelector(".tour-layer, .dict-popover, .sidebar.open"))
+        return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable='true']"))
+        return;
+      if (event.code === "Space") {
+        // A focused button activates itself on Space; let the browser do it once.
+        if (target?.closest("button, a")) return;
+        event.preventDefault();
+        setFlipped((current) => !current);
+        return;
+      }
+      if (event.key === "r" || event.key === "R") {
+        event.preventDefault();
+        speak(card.word);
+        return;
+      }
+      if (!flipped) return;
+      if (event.key === "1") rate("again");
+      else if (event.key === "2") rate("hard");
+      else if (event.key === "3") rate("good");
+      else if (event.key === "4") rate("easy");
+    };
+    const onKeyPress = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (document.querySelector(".tour-layer, .dict-popover, .sidebar.open"))
+        return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.closest(
+          "button, a, input, textarea, select, [contenteditable='true']",
+        )
+      )
+        return;
+      if (event.code === "Space" || event.key === " ") {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keypress", onKeyPress);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keypress", onKeyPress);
+    };
+  }, [mode, card, flipped, rate, speak]);
   return (
     <div className="page">
       <div className="page-heading">
@@ -141,6 +230,15 @@ export function VocabularyPage() {
         >
           Tất cả từ vựng
         </button>
+        {mode === "all" && (
+          <input
+            className="search-input"
+            aria-label="Tìm từ vựng"
+            placeholder="Tìm từ, nghĩa hoặc chủ đề…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        )}
       </div>
       {mode === "review" ? (
         <div className="content-grid">
@@ -160,29 +258,36 @@ export function VocabularyPage() {
                 </div>
                 <button
                   type="button"
-                  className="flashcard"
+                  className={`flashcard ${flipped ? "is-flipped" : ""}`}
                   onClick={() => setFlipped((f) => !f)}
                   aria-label={
                     flipped ? "Lật về mặt từ" : "Lật thẻ để xem nghĩa"
                   }
                 >
-                  <span className="panel-label" lang="en">
-                    {flipped ? "A WORD TO KEEP" : "CAN YOU REMEMBER?"}
-                  </span>
-                  <h2>{card.word}</h2>
-                  {flipped ? (
-                    <>
-                      <span className="meaning">{card.meaning}</span>
-                      <p className="example" lang="en">
-                        “{card.example}”
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <span className="ipa">{card.ipa}</span>
-                      <small>Chạm để lật thẻ · Hãy thử nhớ trước nhé</small>
-                    </>
-                  )}
+                  <div
+                    className="flashcard-face"
+                    key={`${card.id}-${flipped ? "back" : "front"}`}
+                  >
+                    <span className="panel-label" lang="en">
+                      {flipped ? "A WORD TO KEEP" : "CAN YOU REMEMBER?"}
+                    </span>
+                    <h2>{card.word}</h2>
+                    {flipped ? (
+                      <>
+                        <span className="meaning">{card.meaning}</span>
+                        <p className="example" lang="en">
+                          “{card.example}”
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        {card.ipa ? (
+                          <span className="ipa">{card.ipa}</span>
+                        ) : null}
+                        <small>Chạm để lật thẻ · Hãy thử nhớ trước nhé</small>
+                      </>
+                    )}
+                  </div>
                 </button>
                 {flipped ? (
                   <div className="review-buttons">
@@ -217,8 +322,8 @@ export function VocabularyPage() {
                   </div>
                 ) : (
                   <p className="help-copy" style={{ textAlign: "center" }}>
-                    Lật thẻ rồi chọn mức nhớ thật của mình để xếp lần ôn tiếp
-                    theo.
+                    Lật thẻ (hoặc nhấn phím Cách), rồi chọn 1–4 theo mức nhớ
+                    thật của mình; nhấn R để nghe phát âm.
                   </p>
                 )}
               </>
@@ -249,6 +354,10 @@ export function VocabularyPage() {
                 <li>
                   Đặt một câu liên quan đến chính mình giúp từ có ý nghĩa hơn.
                 </li>
+                <li>
+                  Bôi đen hoặc nhấp đúp từ tiếng Anh trong bài học để xem nghĩa
+                  và gieo thẳng vào vườn.
+                </li>
               </ul>
               <p className="help-copy">
                 Lịch ôn là thuật toán đơn giản điều chỉnh theo mức nhớ tự đánh
@@ -267,29 +376,25 @@ export function VocabularyPage() {
       ) : (
         <>
           {waiting > 0 ? (
-            <p className="help-copy">
+            <p className="help-copy" style={{ marginTop: 0 }}>
               Còn {waiting} thẻ nữa đang chờ: mỗi thẻ đó lấy đúng một câu trong
               một bài Đọc hoặc Nghe, nên nó chỉ vào vườn khi{" "}
               {state.profile.name} đã học bài ấy.
             </p>
           ) : null}
-          <input
-            className="search-input"
-            aria-label="Tìm từ vựng"
-            placeholder="Tìm từ, nghĩa hoặc chủ đề…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
           <div className="vocab-list">
             {listed.map((v) => (
               <div className="vocab-list-item" key={v.id}>
                 <div>
-                  <strong>
-                    {v.word}
+                  <div className="vocab-item-head">
+                    <strong>{v.word}</strong>
+                    {v.ipa ? (
+                      <span className="vocab-item-ipa">{v.ipa}</span>
+                    ) : null}
                     {added.has(v.id) && (
                       <span className="confidence-pill">Tự thêm</span>
                     )}
-                  </strong>
+                  </div>
                   <small>
                     {v.meaning} · {v.topic}
                   </small>
@@ -301,6 +406,64 @@ export function VocabularyPage() {
                   <p className="help-copy" lang="en">
                     {v.example}
                   </p>
+                  {editingId === v.id && (
+                    <div className="vocab-edit-row">
+                      <input
+                        type="text"
+                        className="search-input"
+                        aria-label={`Nghĩa mới cho ${v.word}`}
+                        value={editingText}
+                        maxLength={240}
+                        onChange={(event) => setEditingText(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (
+                            event.nativeEvent.isComposing ||
+                            event.keyCode === 229
+                          )
+                            return;
+                          if (event.key === "Escape") {
+                            event.preventDefault();
+                            setEditingId(null);
+                            return;
+                          }
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            if (!editingText.trim()) return;
+                            update((current) =>
+                              updateCustomWordMeaning(
+                                current,
+                                v.id,
+                                editingText,
+                              ),
+                            );
+                            setEditingId(null);
+                            toast(`Đã cập nhật nghĩa của “${v.word}”.`);
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="button primary small"
+                        onClick={() => {
+                          if (!editingText.trim()) return;
+                          update((current) =>
+                            updateCustomWordMeaning(current, v.id, editingText),
+                          );
+                          setEditingId(null);
+                          toast(`Đã cập nhật nghĩa của “${v.word}”.`);
+                        }}
+                      >
+                        Lưu
+                      </button>
+                      <button
+                        type="button"
+                        className="button secondary small"
+                        onClick={() => setEditingId(null)}
+                      >
+                        Huỷ
+                      </button>
+                    </div>
+                  )}
                 </div>
                 <div className="vocab-list-actions">
                   <button
@@ -311,6 +474,19 @@ export function VocabularyPage() {
                   >
                     <Volume2 size={18} />
                   </button>
+                  {v.id.startsWith(CUSTOM_WORD_PREFIX) &&
+                    editingId !== v.id && (
+                      <button
+                        type="button"
+                        className="text-link"
+                        onClick={() => {
+                          setEditingId(v.id);
+                          setEditingText(v.meaning);
+                        }}
+                      >
+                        Sửa nghĩa
+                      </button>
+                    )}
                   {added.has(v.id) && (
                     <button
                       type="button"
@@ -322,8 +498,10 @@ export function VocabularyPage() {
                           )
                         )
                           return;
-                        update((state) =>
-                          removeSavedWord(state, v.id.replace("w:", "")),
+                        update((current) =>
+                          v.id.startsWith(CUSTOM_WORD_PREFIX)
+                            ? removeCustomWord(current, v.id)
+                            : removeSavedWord(current, v.id.replace("w:", "")),
                         );
                         toast(`Đã bỏ “${v.word}” khỏi vườn từ vựng.`);
                       }}

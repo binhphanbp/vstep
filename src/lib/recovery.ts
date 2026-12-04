@@ -1,5 +1,5 @@
 import type { Mark } from "./marks";
-import type { Note, StudyState } from "./learning";
+import type { CustomWord, Note, StudyState } from "./learning";
 
 /**
  * Putting back what an older tab drops.
@@ -27,11 +27,14 @@ export function writtenByOlderBuild(state: StudyState): boolean {
 
 type Scratch = Record<string, string>;
 type Marks = Record<string, Mark[]>;
-export type WorkPair = { scratch?: Scratch; marks?: Marks };
+type Flagged = Record<string, boolean>;
+export type WorkPair = { scratch?: Scratch; marks?: Marks; flagged?: Flagged };
 
 /** The part of a profile that an older build cannot hold. */
 export type Recoverable = {
   notes?: Note[];
+  /** Words highlighted and saved directly to the vocabulary garden. */
+  customWords?: CustomWord[];
   /** The AI grades, by the work they belong to. */
   grades?: NonNullable<StudyState["grades"]>;
   /** The scratch pages and highlights of each sitting, by its own id. */
@@ -42,13 +45,20 @@ export type Recoverable = {
   };
 };
 
-type Holder = { id: string; scratch?: Scratch; marks?: Marks };
+type Holder = {
+  id: string;
+  scratch?: Scratch;
+  marks?: Marks;
+  flagged?: Flagged;
+};
 
 function pairOf(holder: Holder): WorkPair | null {
   const pair: WorkPair = {};
   if (holder.scratch) pair.scratch = holder.scratch;
   if (holder.marks) pair.marks = holder.marks;
-  return pair.scratch || pair.marks ? pair : null;
+  if (holder.flagged && Object.keys(holder.flagged).length)
+    pair.flagged = holder.flagged;
+  return pair.scratch || pair.marks || pair.flagged ? pair : null;
 }
 
 function collect(
@@ -66,6 +76,7 @@ function collect(
 export function recoverableOf(state: StudyState): Recoverable {
   const saved: Recoverable = {};
   if (state.notes?.length) saved.notes = state.notes;
+  if (state.customWords?.length) saved.customWords = state.customWords;
   if (state.grades && Object.keys(state.grades).length)
     saved.grades = state.grades;
   const work: NonNullable<Recoverable["work"]> = {};
@@ -90,12 +101,14 @@ function withWork<T extends Holder>(
     if (!pair) return holder;
     const scratch = holder.scratch === undefined ? pair.scratch : undefined;
     const marks = holder.marks === undefined ? pair.marks : undefined;
-    if (!scratch && !marks) return holder;
+    const flagged = holder.flagged === undefined ? pair.flagged : undefined;
+    if (!scratch && !marks && !flagged) return holder;
     changed = true;
     return {
       ...holder,
       ...(scratch ? { scratch } : {}),
       ...(marks ? { marks } : {}),
+      ...(flagged ? { flagged } : {}),
     };
   });
   return changed ? next : list;
@@ -110,6 +123,8 @@ export function putBack(state: StudyState, saved: Recoverable): StudyState {
   let next = state;
   if (state.notes === undefined && saved.notes?.length)
     next = { ...next, notes: saved.notes };
+  if (state.customWords === undefined && saved.customWords?.length)
+    next = { ...next, customWords: saved.customWords };
   if (state.grades === undefined && saved.grades)
     next = { ...next, grades: saved.grades };
   const work = saved.work;

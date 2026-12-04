@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { freshState } from "../../src/lib/learning";
 import { lessons } from "../../src/lib/content";
+import { addNote } from "../../src/lib/notes";
 
 /**
  * A laptop screen (1280 × 720) is the smallest the pages are made for. These
@@ -181,4 +182,151 @@ test("the listening check on the mock exam page keeps its three buttons apart", 
         nodes.filter((node) => node.scrollWidth > node.clientWidth + 1).length,
     );
   expect(clipped).toBe(0);
+});
+
+test("a Writing or Speaking lesson shows its whole task without an inner scrollbar", async ({
+  page,
+}) => {
+  for (const [width, height] of [
+    [1280, 570],
+    [1366, 625],
+    [1280, 720],
+  ]) {
+    await page.setViewportSize({ width, height });
+    for (const route of [
+      "/practice/writing-essay",
+      "/practice/speaking-technology",
+    ]) {
+      await open(page, route);
+      const panel = page.locator(".practice-side > .reading-panel");
+      await expect(panel).toBeVisible();
+      const overflow = await panel.evaluate(
+        (el) => el.scrollHeight - el.clientHeight,
+      );
+      expect(overflow, `${route} at ${width}×${height}`).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
+test("on a short laptop page, the paper bank's first row and the notebook's first note stay in sight", async ({
+  page,
+}) => {
+  let withNotes = freshState();
+  withNotes.profile.onboarded = true;
+  for (let i = 0; i < 12; i++) {
+    withNotes = addNote(
+      withNotes,
+      {
+        body: `Ghi chú số ${i + 1}: kiểm tra mệnh đề nhượng bộ trước khi chọn.`,
+        anchor: {
+          source: "paper",
+          sourceId: "132",
+          version: 1,
+          skill: "reading",
+          group: "Đề 132",
+          label: `Đề 132 · Đọc · Câu ${i + 1}`,
+          itemId: `132-item-${i + 1}`,
+        },
+      },
+      new Date(Date.now() - (12 - i) * 60_000),
+      `seed-short-${i + 1}`,
+    ).state;
+  }
+
+  for (const [width, height] of [
+    [1366, 625],
+    [1280, 570],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/offline");
+    await page.evaluate(
+      (initial) =>
+        localStorage.setItem("may-study-v1", JSON.stringify(initial)),
+      withNotes,
+    );
+
+    await page.goto("/papers");
+    await expect(page.locator(".paper-card")).toHaveCount(5);
+    for (let index = 0; index < 3; index++) {
+      await expect(
+        page.locator(".paper-card").nth(index).locator(".button"),
+        `paper card ${index} at ${width}×${height}`,
+      ).toBeInViewport({ ratio: 1 });
+    }
+
+    await page.goto("/notes");
+    const nudge = page.locator(".backup-nudge");
+    await expect(nudge).toBeVisible();
+    const sameRow = await nudge.evaluate((el) => {
+      const text = el.querySelector("p")!.getBoundingClientRect();
+      const button = el.querySelector("button")!.getBoundingClientRect();
+      return Math.abs(text.top - button.top) < 30;
+    });
+    expect(sameRow, `backup nudge row at ${width}×${height}`).toBe(true);
+    await expect(
+      page.locator(".note-card .note-body").first(),
+      `first note body at ${width}×${height}`,
+    ).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test("desktop vocabulary shortcuts, accent-free practice search, and unified paper metrics work together", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const now = Date.now();
+  const seeded = freshState();
+  seeded.profile = { ...seeded.profile, onboarded: true };
+  seeded.paperRuns = [
+    {
+      id: "worked-paper-today",
+      paperId: "132",
+      version: 1,
+      startedAt: now - 35 * 60_000,
+      stage: 3,
+      deadline: now,
+      material: 0,
+      answers: { "132-listening-1-1": 0, "132-reading-1-1": 1 },
+      essays: { "132-writing-1": "Dear Sam, thank you for your kind letter." },
+      spoken: [],
+      stageEnds: [now - 25 * 60_000, now - 10 * 60_000, now - 2 * 60_000, now],
+      finishedAt: new Date(now).toISOString(),
+    },
+  ];
+  await page.goto("/offline");
+  await page.evaluate(
+    (initial) => localStorage.setItem("may-study-v1", JSON.stringify(initial)),
+    seeded,
+  );
+
+  await page.goto("/");
+  await expect(page.locator(".topbar")).toContainText("1 ngày");
+
+  await page.goto("/journey");
+  await expect(
+    page.locator(".timeline-card").nth(3).locator(".panel-label"),
+  ).toContainText("ĐÃ KHÁM PHÁ");
+
+  await page.goto("/practice");
+  await page.getByLabel("Tìm bài học").fill("cafe");
+  await expect(page.locator(".lesson-card")).toHaveCount(1);
+  await expect(page.locator(".lesson-card").first()).toContainText(
+    "A little café, a bigger change",
+  );
+  await page.getByRole("button", { name: "Đã học" }).click();
+  await expect(page.locator(".lesson-card")).toHaveCount(0);
+  await page.getByRole("button", { name: "Xoá bộ lọc" }).click();
+  await expect(
+    page.getByRole("button", { name: "Tất cả bài" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".lesson-card")).toHaveCount(42);
+
+  await page.goto("/vocabulary");
+  const firstWord = (await page.locator(".flashcard h2").textContent())?.trim();
+  expect(firstWord).toBeTruthy();
+  await expect(page.locator(".review-buttons button")).toHaveCount(0);
+  await page.keyboard.press("Space");
+  await expect(page.locator(".review-buttons button")).toHaveCount(4);
+  await page.keyboard.press("3");
+  await expect(page.locator(".flashcard h2")).not.toHaveText(firstWord!);
 });

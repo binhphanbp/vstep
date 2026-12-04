@@ -129,3 +129,112 @@ test("the English slogans on the page headings are marked as English", async ({
     expect(marked, `${route}: ${slogan}`).toBe(true);
   }
 });
+
+test("speaking cues, writing textareas, lesson titles, and empty-essay placeholders keep exact English/Vietnamese language boundaries and unlock cue word lookup", async ({
+  page,
+}) => {
+  const paper = JSON.parse(readFileSync("public/papers/132.json", "utf8")) as {
+    version: number;
+  };
+  const nowIso = new Date().toISOString();
+  const state = {
+    ...freshState(),
+    attempts: [
+      {
+        id: "att-lang-1",
+        lessonId: "reading-cafe",
+        skill: "reading",
+        date: nowIso,
+        answers: { rc1: 0 },
+        correct: 1,
+        total: 5,
+        seconds: 120,
+      },
+    ],
+    paperRuns: [
+      {
+        id: "run-lang-cues",
+        paperId: "132",
+        version: paper.version,
+        startedAt: 1,
+        stage: 3,
+        deadline: 2,
+        material: 0,
+        answers: {},
+        essays: {},
+        spoken: [],
+        mode: "practice",
+        finishedAt: "2026-10-08T04:30:00.000Z",
+      },
+    ],
+  } as unknown as StudyState;
+  await page.addInitScript((initial) => {
+    if (!localStorage.getItem("may-study-v1"))
+      localStorage.setItem("may-study-v1", JSON.stringify(initial));
+  }, state);
+
+  // 1. Paper review: Vietnamese "Chưa có bài làm" stays out of lang="en", while Speaking cues have lang="en" and support contextual lookup
+  await page.goto("/papers/132");
+  await expect(page.getByText("ĐỀ 132 · ĐÃ HOÀN THÀNH")).toBeVisible();
+  for (const details of await page.locator(".paper-review > details").all()) {
+    await details.locator("summary").first().click();
+  }
+  const blankEssayInEnglish = await page
+    .getByText("Chưa có bài làm")
+    .first()
+    .evaluate((node) => Boolean(node.closest("[lang='en']")));
+  expect(blankEssayInEnglish).toBe(false);
+
+  const cues = await english(page, ".paper-review .exam-cues li");
+  expect(cues.total).toBeGreaterThan(0);
+  expect(cues.marked).toBe(cues.total);
+
+  // Highlighting an English word inside a Speaking Part 3 mind-map cue opens the dictionary popover
+  await page
+    .locator(".paper-review .exam-cues li")
+    .first()
+    .scrollIntoViewIfNeeded();
+  await page.evaluate(() => {
+    const cueItem = document.querySelector(".paper-review .exam-cues li")!;
+    const walker = document.createTreeWalker(cueItem, NodeFilter.SHOW_TEXT);
+    let node: Node | null;
+    while ((node = walker.nextNode())) {
+      const match = /[A-Za-z]{4,}/.exec(node.textContent ?? "");
+      if (match) {
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        const sel = window.getSelection()!;
+        sel.removeAllRanges();
+        sel.addRange(range);
+        cueItem.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+        break;
+      }
+    }
+  });
+  await expect(page.locator(".dict-popover")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // 2. Writing textareas in paper practice mode and /exam carry lang="en" so browsers spellcheck English, not Vietnamese
+  await page.getByRole("button", { name: "Làm lại đề này" }).click();
+  await page.getByRole("radio", { name: /Chỉ Viết/ }).check();
+  await page.getByRole("radio", { name: /Luyện thoải mái/ }).check();
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: /Bắt đầu đề 132/ }).click();
+  await expect(page.locator("textarea.writing-area")).toHaveAttribute(
+    "lang",
+    "en",
+  );
+
+  // 3. /journey and /progress mark English lesson titles with lang="en"
+  await page.goto("/journey");
+  const journeyTitleMarked = await page
+    .locator(".vocab-teaser p [lang='en']")
+    .count();
+  expect(journeyTitleMarked).toBe(1);
+
+  await page.goto("/progress");
+  await expect(
+    page.locator("a[href='/practice/reading-cafe'] h3"),
+  ).toHaveAttribute("lang", "en");
+});

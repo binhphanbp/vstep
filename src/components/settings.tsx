@@ -69,7 +69,8 @@ import {
   sendErrorReport,
 } from "@/lib/error-log";
 export function SettingsPage() {
-  const { state, update, replace, toast, storageError } = useStudy();
+  const { state, update, replace, toast, storageError, storageCorrupt } =
+    useStudy();
   const [profile, setProfile] = useState<Profile>(state.profile);
   const profileVersion = JSON.stringify(state.profile);
   const [loadedProfile, setLoadedProfile] = useState(profileVersion);
@@ -127,10 +128,7 @@ export function SettingsPage() {
         )
       )
         return;
-      downloadBackup(
-        Boolean(storageError),
-        `may-before-import-${localDay()}.json`,
-      );
+      downloadBackup(storageCorrupt, `may-before-import-${localDay()}.json`);
       replace({ ...parsed, updatedAt: new Date().toISOString() });
       setProfile(parsed.profile);
       toast("Đã khôi phục bản sao học tập.");
@@ -298,7 +296,7 @@ export function SettingsPage() {
           </div>
         </form>
         <div className="stack">
-          <CloudSettings storageError={storageError} />
+          <CloudSettings storageCorrupt={storageCorrupt} />
           <section className="panel">
             <div className="section-title">
               <LifeBuoy size={20} />
@@ -372,7 +370,7 @@ export function SettingsPage() {
             <p className="help-copy">
               Xuất tiến độ, lượt làm đề nhập, bài viết, bản nháp và lịch ôn ra
               file JSON. File không chứa bản ghi âm: bản ghi của từng buổi nằm ở
-              trang Lịch sử, mở buổi học rồi tải hoặc xóa từng bản.
+              trang Nhìn lại tiến bộ, mở buổi học rồi tải hoặc xóa từng bản.
             </p>
             <div className="button-row">
               <button
@@ -380,7 +378,7 @@ export function SettingsPage() {
                 className="button secondary"
                 onClick={() =>
                   downloadBackup(
-                    Boolean(storageError),
+                    storageCorrupt,
                     `may-backup-${localDay()}.json`,
                   )
                 }
@@ -435,7 +433,7 @@ export function SettingsPage() {
     </div>
   );
 }
-function CloudSettings({ storageError }: { storageError: string }) {
+function CloudSettings({ storageCorrupt }: { storageCorrupt: boolean }) {
   const { replace, toast } = useStudy();
   const [user, setUser] = useState<{ id: string; email?: string } | null>(null);
   const [email, setEmail] = useState("");
@@ -499,7 +497,7 @@ function CloudSettings({ storageError }: { storageError: string }) {
     if (!supabase || !user || pendingSync.current) return;
     // With damaged device data the in-memory state is empty, and the cloud
     // keeps only one row: pushing it would destroy the last good copy.
-    if (direction === "push" && storageError) {
+    if (direction === "push" && storageCorrupt) {
       setError(
         "Dữ liệu trên thiết bị đang lỗi nên chưa thể lưu lên đám mây — làm vậy sẽ ghi đè bản đám mây bằng một hồ sơ trống. Hãy xuất bản gốc ở mục sao lưu, rồi tải bản đám mây về hoặc nhập lại một bản hợp lệ.",
       );
@@ -555,10 +553,7 @@ function CloudSettings({ storageError }: { storageError: string }) {
           )
         )
           return;
-        downloadBackup(
-          Boolean(storageError),
-          `may-before-cloud-${localDay()}.json`,
-        );
+        downloadBackup(storageCorrupt, `may-before-cloud-${localDay()}.json`);
         replace({ ...parsed, updatedAt: new Date().toISOString() });
         try {
           localStorage.setItem(
@@ -678,7 +673,7 @@ function CloudSettings({ storageError }: { storageError: string }) {
             <button
               type="button"
               className="button primary small"
-              disabled={busy || Boolean(storageError)}
+              disabled={busy || storageCorrupt}
               onClick={() => sync("push")}
             >
               <Upload size={15} />
@@ -934,8 +929,8 @@ function StoragePanel() {
         </button>
       </div>
       <p className="help-copy">
-        Xoá từng bản ghi của một buổi cụ thể ở trang Lịch sử. Bản ghi bị xoá
-        không khôi phục được.
+        Xoá từng bản ghi của một buổi cụ thể ở trang Nhìn lại tiến bộ. Bản ghi
+        bị xoá không khôi phục được.
       </p>
     </section>
   );

@@ -54,6 +54,7 @@ const PRECACHE = [
   ...ESSENTIAL,
   "/icon.svg",
   "/manifest.webmanifest",
+  "/dict/core.json",
   "/journey",
   "/practice",
   "/exam",
@@ -103,18 +104,32 @@ async function store(cache, path) {
  * shell cache whichever cache the page itself goes to, so a lesson warmed for
  * the train does not keep a second copy of the chunks the shell already has.
  */
+const inflightAssets = new Map();
+
 async function storeAssets(html) {
-  const found = new Set(html.match(/\/_next\/static\/[^"'\\\s>)]+/g) ?? []);
+  const found = [...new Set(html.match(/\/_next\/static\/[^"'\\\s>)]+/g) ?? [])];
+  if (!found.length) return;
   const cache = await caches.open(SHELL);
-  for (const asset of found) {
-    if (await cache.match(asset)) continue;
-    try {
-      const response = await fetch(asset);
-      if (response.ok) await cache.put(asset, response);
-    } catch {
-      // One missing asset must not stop the rest of the page being stored.
-    }
-  }
+  await Promise.all(
+    found.map(async (asset) => {
+      if (await cache.match(asset)) return;
+      let job = inflightAssets.get(asset);
+      if (!job) {
+        job = fetch(asset)
+          .then(async (response) => {
+            if (response.ok) await cache.put(asset, response);
+          })
+          .catch(() => {
+            // One missing asset must not stop the rest of the page being stored.
+          })
+          .finally(() => {
+            inflightAssets.delete(asset);
+          });
+        inflightAssets.set(asset, job);
+      }
+      await job;
+    }),
+  );
 }
 
 self.addEventListener("install", (event) => {
@@ -123,7 +138,7 @@ self.addEventListener("install", (event) => {
       .open(SHELL)
       .then(async (cache) => {
         await cache.put(STAMP, new Response(String(Date.now())));
-        for (const path of PRECACHE) await store(cache, path);
+        await Promise.all(PRECACHE.map((path) => store(cache, path)));
       })
       .then(() => self.skipWaiting())
       .catch(() => self.skipWaiting()),
@@ -243,8 +258,10 @@ async function networkFirst(request) {
   } catch (error) {
     const hit = await lookup(request);
     if (hit) return hit;
-    const fallback = await lookup(OFFLINE);
-    if (fallback) return fallback;
+    if (request.mode === "navigate") {
+      const fallback = await lookup(OFFLINE);
+      if (fallback) return fallback;
+    }
     throw error;
   }
 }
@@ -254,7 +271,12 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/_next/static/") || url.pathname === "/icon.svg")
+  if (url.pathname.startsWith("/api/")) return;
+  if (
+    url.pathname.startsWith("/_next/static/") ||
+    url.pathname === "/icon.svg" ||
+    url.pathname.startsWith("/dict/")
+  )
     event.respondWith(cacheFirst(request));
   else if (
     request.mode === "navigate" ||

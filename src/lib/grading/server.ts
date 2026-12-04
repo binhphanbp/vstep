@@ -121,6 +121,9 @@ export class GradeLimiter {
   }
 }
 
+/** Shared per-instance limiter across Writing and Speaking routes. */
+export const sharedGradeLimiter = new GradeLimiter();
+
 export type GradeDeps = {
   env: GradeEnv;
   generate: () => Generate;
@@ -167,25 +170,66 @@ type Slot = { release: () => void };
  * long is the first thing a proxy or a browser drops, and a learner looking at
  * a button cannot tell a long wait from a dead page.
  */
+async function readBodyBytes(
+  request: Request,
+  maxBytes: number,
+): Promise<Uint8Array | null> {
+  if (!request.body) return new Uint8Array(0);
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return merged;
+}
+
 async function finish(
   request: Request,
   deps: GradeDeps,
   slot: Slot,
-  work: (onProgress: OnProgress) => Promise<unknown>,
+  work: (onProgress: OnProgress, signal: AbortSignal) => Promise<unknown>,
 ): Promise<Response> {
+  const controller = new AbortController();
+  const onRequestAbort = () => controller.abort(request.signal.reason);
+  if (request.signal.aborted) controller.abort(request.signal.reason);
+  else request.signal.addEventListener("abort", onRequestAbort, { once: true });
+
   /** What kind of failure, never what was being graded: the model's own status code, or the error's name. */
   const failed = (error: unknown) => {
-    const status = (error as { status?: number }).status;
-    deps.log?.(`model-error:${status ?? (error as Error).name}`);
-    return status ? `Gemini trả về HTTP ${status}` : `${(error as Error).name}`;
+    const status =
+      error && typeof error === "object"
+        ? (error as { status?: number }).status
+        : undefined;
+    const name = error instanceof Error && error.name ? error.name : "Error";
+    deps.log?.(`model-error:${status ?? name}`);
+    return status ? `Gemini trả về HTTP ${status}` : name;
   };
   if (!wantsStream(request)) {
     try {
-      const grade = await work(() => {});
+      const grade = await work(() => {}, controller.signal);
       return json({ grade });
     } catch (error) {
       return json({ error: "model", detail: failed(error) }, 502);
     } finally {
+      request.signal.removeEventListener("abort", onRequestAbort);
       slot.release();
     }
   }
@@ -193,28 +237,32 @@ async function finish(
   let timer: ReturnType<typeof setInterval> | undefined;
   return new Response(
     new ReadableStream({
-      async start(controller) {
+      async start(streamController) {
         const send = (event: object) => {
           try {
-            controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+            streamController.enqueue(
+              encoder.encode(`${JSON.stringify(event)}\n`),
+            );
           } catch {
-            // The reader has gone away; the work still finishes and frees its slot.
+            // The reader has gone away; cancel any remaining model work.
           }
         };
         send({ type: "progress", stage: "started" });
         timer = setInterval(() => send({ type: "ping" }), HEARTBEAT_MS);
         try {
-          const grade = await work((progress) =>
-            send({ type: "progress", ...progress }),
+          const grade = await work(
+            (progress) => send({ type: "progress", ...progress }),
+            controller.signal,
           );
           send({ type: "grade", grade });
         } catch (error) {
           send({ type: "error", error: "model", detail: failed(error) });
         } finally {
           clearInterval(timer);
+          request.signal.removeEventListener("abort", onRequestAbort);
           slot.release();
           try {
-            controller.close();
+            streamController.close();
           } catch {
             // Already closed by a reader that left.
           }
@@ -222,6 +270,7 @@ async function finish(
       },
       cancel() {
         clearInterval(timer);
+        controller.abort();
       },
     }),
     {
@@ -245,16 +294,18 @@ function guard(request: Request, deps: GradeDeps): Response | null {
     return json({ error: "rate", retryAfter: wait }, 429, {
       "retry-after": String(wait),
     });
-  if (
-    !passcodeMatches(
-      request.headers.get(PASSCODE_HEADER),
-      deps.env.GRADER_PASSCODE,
-    )
-  ) {
+  const given = request.headers.get(PASSCODE_HEADER);
+  if (!given) return json({ error: "passcode" }, 401);
+  if (!passcodeMatches(given, deps.env.GRADER_PASSCODE)) {
     deps.limiter.miss();
     return json({ error: "passcode" }, 401);
   }
   return null;
+}
+
+function generateWithSignal(deps: GradeDeps, signal: AbortSignal): Generate {
+  const base = deps.generate();
+  return (req) => base({ ...req, signal: req.signal ?? signal });
 }
 
 export async function handleGradeWriting(
@@ -266,9 +317,9 @@ export async function handleGradeWriting(
 
   const declared = Number(request.headers.get("content-length") ?? 0);
   if (declared > REQUEST_LIMITS.body) return json({ error: "too-large" }, 413);
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).length > REQUEST_LIMITS.body)
-    return json({ error: "too-large" }, 413);
+  const bytes = await readBodyBytes(request, REQUEST_LIMITS.body);
+  if (bytes === null) return json({ error: "too-large" }, 413);
+  const raw = new TextDecoder().decode(bytes);
   let parsed: z.infer<typeof requestSchema>;
   try {
     parsed = z.parse(requestSchema, JSON.parse(raw));
@@ -283,7 +334,7 @@ export async function handleGradeWriting(
     return json({ error: "rate", retryAfter: slot.retryAfter }, 429, {
       "retry-after": String(slot.retryAfter),
     });
-  return finish(request, deps, slot, (onProgress) =>
+  return finish(request, deps, slot, (onProgress, signal) =>
     gradeWriting(
       {
         task: parsed.task,
@@ -292,7 +343,7 @@ export async function handleGradeWriting(
         text: parsed.text,
         samples: parsed.samples,
       },
-      { generate: deps.generate(), onProgress },
+      { generate: generateWithSignal(deps, signal), onProgress },
     ).then((grade) => {
       deps.log?.(`graded:${grade.status}`);
       return grade;
@@ -347,11 +398,19 @@ export async function handleGradeSpeaking(
   if (refused) return refused;
 
   const declared = Number(request.headers.get("content-length") ?? 0);
+  const maxEnvelope = AUDIO_LIMITS.bytes + 64 * 1024;
   if (declared > AUDIO_LIMITS.bytes + 16 * 1024)
     return json({ error: "too-large" }, 413);
+  const bodyBytes = await readBodyBytes(request, maxEnvelope);
+  if (bodyBytes === null) return json({ error: "too-large" }, 413);
   let form: FormData;
   try {
-    form = await request.formData();
+    const bounded = new Request(request.url, {
+      method: request.method,
+      headers: request.headers,
+      body: Buffer.from(bodyBytes),
+    });
+    form = await bounded.formData();
   } catch {
     return json({ error: "invalid" }, 400);
   }
@@ -385,7 +444,7 @@ export async function handleGradeSpeaking(
     return json({ error: "rate", retryAfter: slot.retryAfter }, 429, {
       "retry-after": String(slot.retryAfter),
     });
-  return finish(request, deps, slot, async (onProgress) => {
+  return finish(request, deps, slot, async (onProgress, signal) => {
     const inputs = await Promise.all(
       meta.parts.map(async (part, i) => ({
         id: part.id,
@@ -399,7 +458,7 @@ export async function handleGradeSpeaking(
       })),
     );
     const grade = await gradeSpeaking(inputs, {
-      generate: deps.generate(),
+      generate: generateWithSignal(deps, signal),
       onProgress,
     });
     deps.log?.(`graded-speaking:${grade.status}`);

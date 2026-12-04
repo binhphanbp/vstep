@@ -14,7 +14,7 @@ Cùng ngày, giao diện máy tính được rà lại từng màn (chụp ở 1
 
 | Hạng mục         | Hiện trạng                                                                                                                                               |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Kho đề           | `/papers`, sáu thẻ; route riêng cho từng đề, gồm `/papers/review-1309`                                                                                   |
+| Kho đề           | `/papers`, năm thẻ (`132–135` và `Review 13/09`); route riêng cho từng đề, gồm `/papers/review-1309`                                                    |
 | Cấu trúc         | Mỗi đề 35 câu Nghe, 40 câu Đọc, hai bài Viết, ba phần Nói; tổng 172 phút                                                                                 |
 | Chấm Nghe và Đọc | Năm đề có 375 khóa đáp án và lời giải; không còn đề nào không chấm                                                                                       |
 | Âm thanh         | 105 MP3 tại `public/papers/audio`: 70 bài Nghe và 35 bài mẫu                                                                                             |
@@ -26,7 +26,9 @@ Cùng ngày, giao diện máy tính được rà lại từng màn (chụp ở 1
 | Sổ ghi chú       | `/notes`: tìm không dấu, lọc theo kỹ năng, đề và ★, mở lại đúng chỗ đã ghi, xóa có Hoàn tác, thùng rác 30 ngày, in; mở được khi mất mạng                 |
 | Nháp             | Mỗi phần của một lượt (Nghe, Đọc, Viết, Nói) một trang, tối đa 2000 ký tự; có ở đề kho, thi thử, bài học và phòng luyện có giờ; có nút lưu thành ghi chú |
 | Tô câu           | Nút “Tô câu”; bấm một câu để tô, bấm lại để bỏ; dùng được bằng Tab và Enter; một màu                                                                     |
-| Nhắc sao lưu     | Trang Sổ ghi chú nhắc khi có từ 10 ghi chú mới chưa nằm trong bản sao nào                                                                                |
+| Nhắc sao lưu     | Trang chủ và Sổ ghi chú nhắc khi có từ 10 ghi chú mới chưa nằm trong bản sao nào (hoặc quá 14 ngày)                                                      |
+| Từ điển bôi đen  | Kho từ điển Anh–Việt 2 tầng (`public/dict/`, ~94.000 mục từ), tra tại chỗ và lưu kèm nguyên câu ví dụ vào Vườn từ; khóa cứng trong giờ thi                |
+| Hướng dẫn Rùa nhỏ | Spotlight Guided Tour 6 kịch bản theo trang cùng linh vật Rùa nhỏ (`may-tour-v1`), khóa hoàn toàn trong phòng thi bấm giờ                               |
 
 Nguồn trên máy nằm ở `../vstep/data`. Script `scripts/import-papers.mjs` kiểm tra cấu trúc, đáp án và audio trước khi tạo bản nhập. File `de-thi-thu-vstep-135_attempt.json` là lượt làm đã lưu, không phải đề thứ sáu. Đây là bộ đề của chủ dự án, dùng cho học cá nhân; học liệu chưa được giáo viên của Mây thẩm định.
 
@@ -35,8 +37,8 @@ Nguồn trên máy nằm ở `../vstep/data`. Script `scripts/import-papers.mjs`
 | Phép kiểm tra                    | Kết quả local                                                                            |
 | -------------------------------- | ---------------------------------------------------------------------------------------- |
 | ESLint và TypeScript             | Đạt                                                                                      |
-| Vitest                           | 415/415                                                                                  |
-| Playwright trên production build | 210 ca: 202 Chromium, bốn Firefox, bốn WebKit; lượt Chromium mới nhất đạt 200, bỏ qua 2 (CI chạy đủ) |
+| Vitest                           | 432/432                                                                                  |
+| Playwright trên production build | 226 ca: 218 Chromium, bốn Firefox, bốn WebKit; lượt Chromium đầy đủ trên máy Windows đạt 218/218 |
 | Accessibility tự động            | Axe WCAG A/AA trên 19 màn, có kho đề và Review 13/09                                     |
 | Build tĩnh                       | 107 trang, gồm năm route đề nhập                                                         |
 | Dependency production            | `npm audit --omit=dev` báo 0 lỗ hổng                                                     |
@@ -58,7 +60,7 @@ Script `scripts/smoke-https.mjs` kiểm tra kho năm đề, file Review và mộ
 ## 5. Giới hạn và việc còn cần người xác nhận
 
 - Đề 131 đã được gỡ khỏi kho. Nếu thiết bị từng lưu lượt làm đề này thì dữ liệu đó vẫn nằm trong bản sao nhưng không còn hiện trong ứng dụng; không tự tạo điểm hoặc lời giải cho đề thiếu khóa đáp án.
-- Viết và Nói lưu bài, có mẫu đối chiếu, chưa chấm tự động. Số câu đúng của năm đề chưa được hiệu chuẩn để suy ra bậc VSTEP.
+- Viết và Nói lưu bài, có mẫu đối chiếu và hỗ trợ chấm ước lượng tùy chọn bằng AI (Gemini) khi máy chủ bật khóa; chưa qua giáo viên thẩm định. Số câu đúng của năm đề chưa được hiệu chuẩn để suy ra bậc VSTEP.
 - Bản ghi micro không đi vào JSON hoặc Supabase snapshot; audio đề nhập không được tải sẵn để dùng offline.
 - **Ưu tiên máy tính (desktop).** Gùa luyện đề trên máy tính, nên mọi kiểm tra và sửa chữa tập trung ở đó; điện thoại không phải trọng tâm. Gõ tiếng Việt trong ô nháp và ô ghi chú đã được kiểm với hai họ bộ gõ mô phỏng (gõ ghép tại chỗ; Backspace rồi chữ có dấu như Unikey và EVKey), nhưng chưa chạy phần mềm thật; nên dùng thử vài phút trên máy của Gùa.
 - Chưa nghiệm thu đăng nhập và đồng bộ trên HTTPS bằng hai thiết bị thật, micro và tai nghe thật.

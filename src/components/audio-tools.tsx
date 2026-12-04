@@ -188,7 +188,11 @@ export function AudioPlayer({
       const say = (piece: number) => {
         const utterance = new SpeechSynthesisUtterance(pieces[piece]);
         utterance.lang = "en-GB";
-        if (voice) utterance.voice = voice;
+        try {
+          if (voice) utterance.voice = voice;
+        } catch {
+          // Extension-shimmed voice objects may not be native SpeechSynthesisVoice instances.
+        }
         utterance.rate = rate;
         utterance.onend = () => {
           speaking.delete(utterance);
@@ -213,6 +217,7 @@ export function AudioPlayer({
         try {
           window.speechSynthesis.speak(utterance);
         } catch {
+          speaking.delete(utterance);
           run.current++;
           if (speechOwner === owner.current) speechOwner = null;
           setPlaying(false);
@@ -486,9 +491,10 @@ export function Recorder({
         audioBitsPerSecond: SPEECH_BITS_PER_SECOND,
       });
       recorder.current = rec;
-      chunks.current = [];
+      const localChunks: Blob[] = [];
+      chunks.current = localChunks;
       rec.ondataavailable = (e) => {
-        if (e.data.size) chunks.current.push(e.data);
+        if (e.data.size) localChunks.push(e.data);
       };
       rec.onerror = () => {
         if (mounted.current)
@@ -503,7 +509,7 @@ export function Recorder({
           Math.round((Date.now() - captureStarted.current) / 1000),
         );
         media.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(chunks.current, { type: rec.mimeType });
+        const blob = new Blob(localChunks, { type: rec.mimeType });
         if (!blob.size) {
           if (mounted.current) {
             setError("Bản ghi rỗng. Hãy thử lại.");

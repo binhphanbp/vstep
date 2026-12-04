@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { Flag } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Recorder } from "./audio-tools";
 import { deleteRecording } from "@/lib/recordings";
@@ -20,9 +21,12 @@ import {
   addPaperRun,
   advancePaperRun,
   isFinalStage,
+  isPaperFlagged,
   paperAnswered,
+  paperFlaggedCount,
   runStages,
   paperStageTotal,
+  togglePaperFlag,
   type Paper,
 } from "@/lib/papers";
 import { wordCount, type PaperRun, type StudyState } from "@/lib/learning";
@@ -209,8 +213,10 @@ export function PaperRunner({ paperId }: { paperId: string }) {
     const answered = paperAnswered(paper, run, run.stage);
     const total = paperStageTotal(paper, run.stage);
     const remaining = total - answered;
+    const flagged = paperFlaggedCount(paper, run, run.stage);
     const message =
       (remaining ? `Còn ${remaining}/${total} mục chưa làm. ` : "") +
+      (flagged ? `Có ${flagged} câu đang đánh dấu xem lại. ` : "") +
       (isFinalStage(run)
         ? "Kết thúc và lưu lượt thi này?"
         : "Nộp phần này và chuyển sang phần tiếp theo? Bạn sẽ không thể quay lại sửa.");
@@ -262,9 +268,9 @@ export function PaperRunner({ paperId }: { paperId: string }) {
         <div className="paper-landing">
           <section className="panel">
             <h2>Trước khi bắt đầu</h2>
-            <div className="stack paper-stage-list">
+            <div className="paper-stage-list">
               {paper.sections.map((section, index) => (
-                <div className="history-row" key={section.skill}>
+                <div className="paper-stage-chip" key={section.skill}>
                   <strong>
                     {index + 1}. {sectionNames[index]}
                   </strong>
@@ -335,19 +341,78 @@ export function PaperRunner({ paperId }: { paperId: string }) {
                 </span>
               </label>
             </fieldset>
-            {mode === "practice" && (
-              <>
+            {storageError && (
+              <p role="alert" className="notice error">
+                {storageError}
+              </p>
+            )}
+          </section>
+          <div className="paper-landing-side">
+            {mode === "exam" ? (
+              <ExamCheckIn
+                name={state.profile.name}
+                paper={paper}
+                only={scope === "all" ? undefined : scope}
+                disabled={Boolean(storageError)}
+                onStart={() => createRun("exam")}
+              />
+            ) : (
+              <section className="panel exam-checkin paper-practice-checkin">
+                <h2>Thông tin buổi luyện</h2>
+                <dl className="exam-facts">
+                  <div>
+                    <dt>Người học</dt>
+                    <dd>{state.profile.name}</dd>
+                  </div>
+                  <div>
+                    <dt>Đề luyện</dt>
+                    <dd>{paper.title}</dd>
+                  </div>
+                  <div>
+                    <dt>Phạm vi</dt>
+                    <dd>
+                      {scope === "all"
+                        ? "Cả 4 kỹ năng"
+                        : `Chỉ ${sectionNames[scope]}`}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Thời lượng</dt>
+                    <dd>{sittingMinutes} phút</dd>
+                  </div>
+                </dl>
+                <h2>Quyền chủ động khi luyện</h2>
+                <ul className="exam-rules">
+                  <li>
+                    Nghe lại audio nhiều lần và chuyển ngữ liệu tự do trong từng
+                    phần.
+                  </li>
+                  <li>
+                    Bôi đen hoặc nhấp đúp từ tiếng Anh để tra nghĩa và lưu vào
+                    Vườn từ vựng.
+                  </li>
+                  <li>
+                    Tô câu bằng chứng, ghi nháp và đánh dấu câu cần xem lại.
+                  </li>
+                  <li>Phần Nói ghi âm thủ công hoặc tự luyện ngoài micro.</li>
+                </ul>
                 <label className="paper-agree">
                   <input
                     type="checkbox"
                     checked={agreed}
                     onChange={(event) => setAgreed(event.target.checked)}
                   />
-                  Tôi đã chuẩn bị tai nghe, micro và đủ {sittingMinutes} phút.
+                  {scope === "all"
+                    ? `Tôi đã chuẩn bị tai nghe, micro và đủ ${sittingMinutes} phút.`
+                    : scope === 0
+                      ? `Tôi đã chuẩn bị tai nghe và đủ ${sittingMinutes} phút.`
+                      : scope === 3
+                        ? `Tôi đã chuẩn bị micro và đủ ${sittingMinutes} phút.`
+                        : `Tôi đã sẵn sàng làm bài và dành đủ ${sittingMinutes} phút.`}
                 </label>
                 <button
                   type="button"
-                  className="button primary"
+                  className="button primary exam-start"
                   disabled={!agreed || Boolean(storageError)}
                   onClick={() => createRun("practice")}
                 >
@@ -356,19 +421,9 @@ export function PaperRunner({ paperId }: { paperId: string }) {
                     : `Bắt đầu đề ${paper.id}`}
                   {scope !== "all" && ` · chỉ ${sectionNames[scope]}`}
                 </button>
-              </>
+              </section>
             )}
-            {storageError && <p role="alert">{storageError}</p>}
-          </section>
-          {mode === "exam" && (
-            <ExamCheckIn
-              name={state.profile.name}
-              paper={paper}
-              only={scope === "all" ? undefined : scope}
-              disabled={Boolean(storageError)}
-              onStart={() => createRun("exam")}
-            />
-          )}
+          </div>
         </div>
       </div>
     );
@@ -409,6 +464,7 @@ export function PaperRunner({ paperId }: { paperId: string }) {
   const seconds = Math.max(0, Math.ceil((run.deadline - now) / 1000));
   const answered = paperAnswered(paper, run, run.stage);
   const total = paperStageTotal(paper, run.stage);
+  const flaggedInStage = paperFlaggedCount(paper, run, run.stage);
   return (
     <div className="page">
       <Link href="/papers" className="help-copy">
@@ -425,6 +481,9 @@ export function PaperRunner({ paperId }: { paperId: string }) {
           <h1>{sectionNames[run.stage]}</h1>
           <p>
             {answered}/{total} mục đã làm
+            {flaggedInStage > 0
+              ? ` · ${flaggedInStage} câu đánh dấu xem lại`
+              : ""}
           </p>
         </div>
         <div
@@ -446,28 +505,30 @@ export function PaperRunner({ paperId }: { paperId: string }) {
         ))}
       </div>
       <section className="panel paper-workspace">
-        <label className="field">
-          Chọn ngữ liệu hoặc bài
-          <select
-            aria-label="Chọn ngữ liệu hoặc bài"
-            value={Math.min(run.material, section.slots.length - 1)}
-            onChange={(event) =>
-              editRun((current) => ({
-                ...current,
-                material: Number(event.target.value),
-              }))
-            }
-          >
-            {section.slots.map((part, index) => (
-              <option key={part.id} value={index}>
-                {part.part} · {part.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <h2>
-          {slot.part} · {slot.title}
-        </h2>
+        <div className="paper-workspace-head">
+          <label className="field">
+            Chọn ngữ liệu hoặc bài
+            <select
+              aria-label="Chọn ngữ liệu hoặc bài"
+              value={Math.min(run.material, section.slots.length - 1)}
+              onChange={(event) =>
+                editRun((current) => ({
+                  ...current,
+                  material: Number(event.target.value),
+                }))
+              }
+            >
+              {section.slots.map((part, index) => (
+                <option key={part.id} value={index}>
+                  {part.part} · {part.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          <h2>
+            {slot.part} · {slot.title}
+          </h2>
+        </div>
         {section.skill === "listening" && slot.audio && (
           <div className="paper-audio-wrap">
             <p className="help-copy">
@@ -493,48 +554,109 @@ export function PaperRunner({ paperId }: { paperId: string }) {
             defaultOpen
           />
         )}
-        {section.skill === "reading" && (
-          <>
-            <Markable
-              text={slot.passage}
-              markKey={passageKey(slot.id)}
-              work={work}
-            />
-            <ScratchPad
-              key={`scratch-${slot.id}`}
-              value={work.scratch(slot.id)}
-              onChange={(value) => work.setScratch(slot.id, value)}
-              label={`Nháp cho ${slot.part}`}
-              placeholder={SCRATCH_HINTS.reading}
-            />
-          </>
-        )}
-        {slot.items.map((item) => (
-          <fieldset className="paper-question" key={item.id}>
-            <legend>
-              {item.number}. <span lang="en">{item.text}</span>
-            </legend>
-            {item.options.map((option, index) => (
-              <label className="paper-option" key={index}>
-                <input
-                  type="radio"
-                  name={item.id}
-                  value={index}
-                  checked={run.answers[item.id] === index}
-                  onChange={() =>
-                    editRun((current) => ({
-                      ...current,
-                      answers: { ...current.answers, [item.id]: index },
-                    }))
+        {section.skill === "reading" ? (
+          <div className="paper-practice-split">
+            <div className="paper-practice-passage">
+              <Markable
+                text={slot.passage}
+                markKey={passageKey(slot.id)}
+                work={work}
+              />
+              <ScratchPad
+                key={`scratch-${slot.id}`}
+                value={work.scratch(slot.id)}
+                onChange={(value) => work.setScratch(slot.id, value)}
+                label={`Nháp cho ${slot.part}`}
+                placeholder={SCRATCH_HINTS.reading}
+              />
+            </div>
+            <div className="paper-practice-questions">
+              {slot.items.map((item) => {
+                const flagged = isPaperFlagged(run, item.id);
+                return (
+                  <fieldset className="paper-question has-flag" key={item.id}>
+                    <legend>
+                      {item.number}. <span lang="en">{item.text}</span>
+                    </legend>
+                    {item.options.map((option, index) => (
+                      <label className="paper-option" key={index}>
+                        <input
+                          type="radio"
+                          name={item.id}
+                          value={index}
+                          checked={run.answers[item.id] === index}
+                          onChange={() =>
+                            editRun((current) => ({
+                              ...current,
+                              answers: { ...current.answers, [item.id]: index },
+                            }))
+                          }
+                        />
+                        <span>
+                          {"ABCD"[index]}. <span lang="en">{option.text}</span>
+                        </span>
+                      </label>
+                    ))}
+                    <button
+                      type="button"
+                      className={`flag-toggle ${flagged ? "on" : ""}`}
+                      aria-pressed={flagged}
+                      aria-label={`Đánh dấu xem lại câu ${item.number}`}
+                      onClick={() =>
+                        editRun((current) => togglePaperFlag(current, item.id))
+                      }
+                    >
+                      <Flag size={12} aria-hidden />
+                      {flagged ? "Đã đánh dấu" : "Xem lại"}
+                    </button>
+                  </fieldset>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          slot.items.map((item) => {
+            const flagged = isPaperFlagged(run, item.id);
+            return (
+              <fieldset className="paper-question has-flag" key={item.id}>
+                <legend>
+                  {item.number}. <span lang="en">{item.text}</span>
+                </legend>
+                {item.options.map((option, index) => (
+                  <label className="paper-option" key={index}>
+                    <input
+                      type="radio"
+                      name={item.id}
+                      value={index}
+                      checked={run.answers[item.id] === index}
+                      onChange={() =>
+                        editRun((current) => ({
+                          ...current,
+                          answers: { ...current.answers, [item.id]: index },
+                        }))
+                      }
+                    />
+                    <span>
+                      {"ABCD"[index]}. <span lang="en">{option.text}</span>
+                    </span>
+                  </label>
+                ))}
+                <button
+                  type="button"
+                  className={`flag-toggle ${flagged ? "on" : ""}`}
+                  aria-pressed={flagged}
+                  aria-label={`Đánh dấu xem lại câu ${item.number}`}
+                  onClick={() =>
+                    editRun((current) => togglePaperFlag(current, item.id))
                   }
-                />
-                <span>
-                  {"ABCD"[index]}. <span lang="en">{option.text}</span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-        ))}
+                >
+                  <Flag size={12} aria-hidden />
+                  {flagged ? "Đã đánh dấu" : "Xem lại"}
+                </button>
+              </fieldset>
+            );
+          })
+        )}
         {section.skill === "writing" && (
           <>
             <Markable
@@ -553,6 +675,7 @@ export function PaperRunner({ paperId }: { paperId: string }) {
             <textarea
               className="writing-area"
               aria-label={`Bài viết ${slot.part}`}
+              lang="en"
               value={run.essays[slot.id] ?? ""}
               maxLength={30000}
               onChange={(event) => {
@@ -587,7 +710,7 @@ export function PaperRunner({ paperId }: { paperId: string }) {
               defaultOpen
             />
             {slot.cues.length > 0 && (
-              <ul>
+              <ul className="exam-cues" lang="en">
                 {slot.cues.map((cue, index) => (
                   <li key={index}>{cue}</li>
                 ))}
@@ -619,7 +742,52 @@ export function PaperRunner({ paperId }: { paperId: string }) {
           </>
         )}
       </section>
-      <div className="button-row paper-actions">
+      <div className="paper-actions-bar">
+        <div className="paper-actions-meta">
+          <span>
+            Đã làm <strong>{answered}</strong>/{total} mục
+            {section.slots.length > 1 &&
+              ` · Ngữ liệu ${Math.min(run.material, section.slots.length - 1) + 1}/${section.slots.length}`}
+          </span>
+          {section.slots.length > 1 && (
+            <div className="paper-slot-steppers">
+              <button
+                type="button"
+                className="button secondary small"
+                disabled={Math.min(run.material, section.slots.length - 1) <= 0}
+                onClick={() => {
+                  editRun((current) => ({
+                    ...current,
+                    material: Math.max(0, current.material - 1),
+                  }));
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              >
+                Mục trước
+              </button>
+              <button
+                type="button"
+                className="button secondary small"
+                disabled={
+                  Math.min(run.material, section.slots.length - 1) >=
+                  section.slots.length - 1
+                }
+                onClick={() => {
+                  editRun((current) => ({
+                    ...current,
+                    material: Math.min(
+                      section.slots.length - 1,
+                      current.material + 1,
+                    ),
+                  }));
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              >
+                Mục tiếp
+              </button>
+            </div>
+          )}
+        </div>
         <button
           type="button"
           className="button primary"

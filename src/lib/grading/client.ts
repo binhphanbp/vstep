@@ -37,10 +37,8 @@ export function getAiSettings(): AiSettings {
   }
   return cached;
 }
-export const getServerAiSettings = (): AiSettings => ({
-  consent: false,
-  passcode: "",
-});
+const SERVER_AI_SETTINGS: AiSettings = { consent: false, passcode: "" };
+export const getServerAiSettings = (): AiSettings => SERVER_AI_SETTINGS;
 
 export function saveAiSettings(next: Partial<AiSettings>) {
   try {
@@ -55,6 +53,7 @@ export function saveAiSettings(next: Partial<AiSettings>) {
   } catch {
     // Storage is unavailable (private window): the choice lasts until reload.
     cached = { ...cached, ...next };
+    cachedFrom = `${read(CONSENT_KEY)}|${read(PASSCODE_KEY)}`;
   }
   window.dispatchEvent(new Event(EVENT));
 }

@@ -39,7 +39,13 @@ import { requirementsFor } from "@/lib/grading/requirements";
 import { BAND_LABEL, WRITING_CRITERIA, bandOf } from "@/lib/grading/scores";
 import type { WritingBlock } from "@/lib/grading/measures";
 import { RUBRIC_SOURCE, WRITING_RUBRIC } from "@/lib/rubric/vstep-3-5";
-import { addGrade, inputHashOf, type StoredGrade } from "@/lib/grades";
+import {
+  addGrade,
+  inputHashOf,
+  isSpeakingGrade,
+  type AnyStoredGrade,
+  type StoredGrade,
+} from "@/lib/grades";
 import { wordCount } from "@/lib/learning";
 
 export const failureText: Record<RequestFailure, (wait?: number) => string> = {
@@ -117,9 +123,11 @@ export function GradePanel({
     () => requirementsFor(slotId, prompt),
     [slotId, prompt],
   );
-  const stored = (state.grades as Record<string, StoredGrade> | undefined)?.[
-    id
-  ];
+  const rawStored = (
+    state.grades as Record<string, AnyStoredGrade> | undefined
+  )?.[id];
+  const stored =
+    rawStored && !isSpeakingGrade(rawStored) ? rawStored : undefined;
   const [currentHash, setCurrentHash] = useState("");
   useEffect(() => {
     let alive = true;

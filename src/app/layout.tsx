@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Be_Vietnam_Pro } from "next/font/google";
 import "./globals.css";
 import { RecoveryKeeper } from "@/components/recovery-keeper";
+import { SelectionDictionary } from "@/components/selection-dictionary";
+import { GuidedTour } from "@/components/guided-tour";
 import { StudyProvider } from "@/components/study-provider";
 import { Shell } from "@/components/shell";
 import { CustomCursor } from "@/components/custom-cursor";
@@ -53,6 +55,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <StudyProvider>
           <Shell>{children}</Shell>
+          <GuidedTour />
+          <SelectionDictionary />
           <RecoveryKeeper />
         </StudyProvider>
         <CustomCursor />

@@ -17,7 +17,10 @@ import {
   localDay,
   paperNames,
   skillStats,
-  streak,
+  studyMinutesOnDay,
+  studyStreak,
+  totalStudyMinutes,
+  vocabularyDeck,
   type StudyState,
   whenLabel,
 } from "@/lib/learning";
@@ -27,34 +30,33 @@ import { SkillIcon } from "./icons";
 import { RecordingHistory } from "./audio-tools";
 import { GradeTrend } from "./grade-trend";
 import { paperCatalog } from "@/lib/papers";
+import { useNow } from "@/lib/use-now";
 // A learner who studies for months has hundreds of rows; the newest are what
 // she came to look at, and the rest are one tap away.
 const HISTORY_PAGE = 20;
+const PAPER_SECTION_NAMES = ["Nghe", "Đọc", "Viết", "Nói"] as const;
 export function ProgressPage() {
   const { state } = useStudy();
+  const now = useNow();
   // A sitting of a paper that is no longer in the bank has nowhere to open.
   const sittings = (state.paperRuns ?? []).filter((run) =>
     paperCatalog.some((paper) => paper.id === run.paperId),
   );
   const [shown, setShown] = useState(HISTORY_PAGE);
-  const totalMinutes = Math.round(
-    state.attempts.reduce((s, a) => s + a.seconds, 0) / 60,
-  );
+  const totalMinutes = totalStudyMinutes(state);
+  const today = localDay(new Date(now));
   const week = Array.from({ length: 7 }, (_, i) => {
-    const day = dayOffset(localDay(), i - 6);
+    const day = dayOffset(today, i - 6);
     return {
       day,
-      minutes: Math.round(
-        state.attempts
-          .filter((a) => localDay(a.date) === day)
-          .reduce((s, a) => s + a.seconds, 0) / 60,
-      ),
+      minutes: studyMinutesOnDay(state, day),
     };
   });
   const max = Math.max(
     state.profile.dailyMinutes,
     ...week.map((d) => d.minutes),
   );
+  const deckSize = vocabularyDeck(state).length;
   return (
     <div className="page">
       <div className="page-heading">
@@ -89,7 +91,7 @@ export function ProgressPage() {
         <div className="stat-card">
           <span>Nhịp học hiện tại</span>
           <strong>
-            {streak(state.attempts)}
+            {studyStreak(state)}
             <small> ngày</small>
           </strong>
           <small>Nghỉ một ngày, bắt đầu lại cũng được</small>
@@ -102,7 +104,7 @@ export function ProgressPage() {
               Object.values(state.reviews).filter((r) => r.repetitions >= 3)
                 .length
             }{" "}
-            từ nhớ qua ít nhất 3 lần ôn
+            từ nhớ ≥ 3 lần · {deckSize} thẻ trong vườn
           </small>
         </div>
       </div>
@@ -124,12 +126,15 @@ export function ProgressPage() {
                 .join(", ")}
             >
               {week.map((d) => (
-                <div className="activity-column" key={d.day}>
+                <div
+                  className={`activity-column ${d.day === today ? "today" : ""}`}
+                  key={d.day}
+                >
                   <span>{d.minutes}</span>
                   <div
-                    className="activity-bar"
+                    className={`activity-bar ${d.minutes > 0 ? "active" : ""}`}
                     style={{
-                      height: `${Math.max(2, (d.minutes / max) * 115)}px`,
+                      height: `${Math.max(4, (d.minutes / max) * 115)}px`,
                     }}
                   />
                   <span>
@@ -151,6 +156,7 @@ export function ProgressPage() {
           {(["listening", "reading", "writing", "speaking"] as Skill[]).map(
             (skill) => {
               const stats = skillStats(state, skill);
+              const worked = stats.firstCount + stats.practiceCount > 0;
               return (
                 <div className="history-row" key={skill}>
                   <SkillIcon skill={skill} size={19} />
@@ -164,17 +170,25 @@ export function ProgressPage() {
                     </small>
                   </div>
                   <div className="skill-accuracy">
-                    <strong>
+                    <strong
+                      className={stats.accuracy === null ? "qualitative" : ""}
+                    >
                       {stats.accuracy !== null
                         ? `${stats.accuracy}%`
-                        : "Chưa có"}
+                        : skill === "writing" || skill === "speaking"
+                          ? worked
+                            ? "Tự đánh giá"
+                            : "Chưa luyện"
+                          : "Chưa có"}
                     </strong>
                     <small>
                       {stats.practiceAccuracy !== null
                         ? `Luyện lại ${stats.practiceAccuracy}%`
                         : stats.accuracy !== null
                           ? "lần đầu"
-                          : "số liệu lần đầu"}
+                          : skill === "writing" || skill === "speaking"
+                            ? "tiêu chí & AI"
+                            : "số liệu lần đầu"}
                     </small>
                   </div>
                 </div>
@@ -210,7 +224,11 @@ export function ProgressPage() {
                   {whenLabel(new Date(run.startedAt).toISOString())} ·{" "}
                   {run.finishedAt
                     ? "Đã hoàn thành"
-                    : `Đang làm phần ${run.stage + 1}/4`}
+                    : now > run.deadline
+                      ? "Đã quá giờ · mở để chốt bài và xem kết quả"
+                      : run.only === undefined
+                        ? `Đang làm · phần ${run.stage + 1}/4`
+                        : `Đang luyện riêng ${PAPER_SECTION_NAMES[run.stage]}`}
                 </small>
               </div>
               <Link
@@ -238,17 +256,19 @@ export function ProgressPage() {
               .slice(0, shown)
               .map((a) => {
                 const lesson = lessons.find((l) => l.id === a.lessonId);
+                const savedTitle =
+                  attemptLesson(state, a)?.title ?? lesson?.title;
                 return (
                   <div key={a.id}>
                     <div className="history-row">
                       <SkillIcon skill={a.skill} />
                       <div>
                         <Link href={`/practice/${a.lessonId}`}>
-                          <h3>
-                            {attemptLesson(state, a)?.title ??
-                              lesson?.title ??
-                              "Bài luyện đã lưu"}
-                          </h3>
+                          {savedTitle ? (
+                            <h3 lang="en">{savedTitle}</h3>
+                          ) : (
+                            <h3>Bài luyện đã lưu</h3>
+                          )}
                         </Link>
                         <small>
                           {whenLabel(a.date)} · {Math.round(a.seconds / 60)}{" "}
@@ -394,13 +414,14 @@ function ExamSittings({ state }: { state: StudyState }) {
           {comparison.comparable
             ? "Hai đề khác nhau nên chênh lệch này nói được phần nào về năng lực."
             : "Hai lần này là cùng một đề, nên chênh lệch đo trí nhớ về đề nhiều hơn là đo năng lực — muốn so cho thật thì làm đề còn lại."}{" "}
-          Phần Viết và Nói chỉ được lưu lại, không có điểm, và không quy đổi
-          sang bậc VSTEP.
+          Phần Viết và Nói không tự chấm ngay khi nộp (có thể chấm ước lượng
+          bằng AI ở màn kết quả), và không quy đổi điểm Nghe/Đọc sang bậc VSTEP.
         </p>
       ) : (
         <p className="help-copy">
           Làm đủ hai đề (01 và 02) thì ở đây sẽ hiện chênh lệch từng phần giữa
-          hai lần thi. Phần Viết và Nói chỉ được lưu lại, không chấm điểm.
+          hai lần thi. Phần Viết và Nói lưu lại bài làm và có thể chấm ước lượng
+          bằng AI sau khi nộp.
         </p>
       )}
     </section>
