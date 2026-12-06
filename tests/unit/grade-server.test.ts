@@ -536,3 +536,491 @@ describe("progress while grading", () => {
     }
   });
 });
+
+function speakingForm(partCount = 1) {
+  const parts = Array.from({ length: partCount }, (_, i) => ({
+    id: `p${i + 1}`,
+    title: `Part ${i + 1}`,
+    prompt: "Where are you from?",
+    durationSeconds: 40,
+  }));
+  const data = new FormData();
+  data.set("meta", JSON.stringify({ parts }));
+  for (let i = 0; i < partCount; i++) {
+    data.set(
+      `audio${i}`,
+      new File([new Uint8Array(4000)], `a${i}.webm`, {
+        type: "audio/webm;codecs=opus",
+      }),
+    );
+  }
+  return data;
+}
+
+const streamingSpeaking = (partCount = 1, signal?: AbortSignal) =>
+  new Request("http://localhost/api/grade/speaking", {
+    method: "POST",
+    headers: {
+      [PASSCODE_HEADER]: env.GRADER_PASSCODE,
+      accept: "application/x-ndjson",
+    },
+    body: speakingForm(partCount),
+    signal,
+  });
+
+const plainSpeaking = (partCount = 1, signal?: AbortSignal) =>
+  new Request("http://localhost/api/grade/speaking", {
+    method: "POST",
+    headers: { [PASSCODE_HEADER]: env.GRADER_PASSCODE },
+    body: speakingForm(partCount),
+    signal,
+  });
+
+function waitForAbort(signal?: AbortSignal) {
+  return new Promise<never>((_resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException("Aborted", "AbortError"));
+      return;
+    }
+    signal?.addEventListener(
+      "abort",
+      () => reject(new DOMException("Aborted", "AbortError")),
+      { once: true },
+    );
+  });
+}
+
+describe("cancelling sibling work and stream disconnects", () => {
+  it("aborts sibling Gemini calls immediately when one writing branch fails (non-stream)", async () => {
+    const calls: string[] = [];
+    const signals = new Map<string, AbortSignal | undefined>();
+    let inFlight = 0;
+    const limiter = new GradeLimiter(20, 1);
+    const cleanup = Promise.withResolvers<void>();
+
+    const generate: Generate = async (request) => {
+      calls.push(request.label);
+      signals.set(request.label, request.signal);
+      inFlight++;
+      try {
+        if (request.label === "writing-analysis-0") {
+          throw Object.assign(new Error("rate limited"), { status: 429 });
+        }
+        try {
+          return await waitForAbort(request.signal);
+        } finally {
+          await cleanup.promise;
+        }
+      } finally {
+        inFlight--;
+      }
+    };
+
+    const pending = handleGradeWriting(
+      post(body()),
+      deps({ generate: () => generate, limiter }),
+    );
+    try {
+      await vi.waitFor(() => {
+        expect(signals.get("writing-analysis-2")?.aborted).toBe(true);
+      });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(inFlight).toBe(2);
+      expect(limiter.take()).toEqual({ retryAfter: 15 });
+    } finally {
+      cleanup.resolve();
+    }
+    const reply = await pending;
+    expect(reply.status).toBe(502);
+    expect(await reply.json()).toEqual({
+      error: "model",
+      detail: "Gemini trả về HTTP 429",
+    });
+    expect(signals.get("writing-analysis-1")?.aborted).toBe(true);
+    expect(signals.get("writing-analysis-2")?.aborted).toBe(true);
+    expect(inFlight).toBe(0);
+    expect(calls).toHaveLength(3);
+    expect(calls.some((c) => c.startsWith("writing-score"))).toBe(false);
+    expect("release" in limiter.take()).toBe(true);
+  });
+
+  it("aborts sibling Gemini calls immediately when one writing branch fails (stream)", async () => {
+    vi.useFakeTimers();
+    try {
+      const calls: string[] = [];
+      const signals = new Map<string, AbortSignal | undefined>();
+      let inFlight = 0;
+      const limiter = new GradeLimiter(20, 1);
+
+      const generate: Generate = async (request) => {
+        calls.push(request.label);
+        signals.set(request.label, request.signal);
+        inFlight++;
+        try {
+          if (request.label === "writing-analysis-0") {
+            throw Object.assign(new Error("server error"), { status: 500 });
+          }
+          return await waitForAbort(request.signal);
+        } finally {
+          inFlight--;
+        }
+      };
+
+      const reply = await handleGradeWriting(
+        streaming(body()),
+        deps({ generate: () => generate, limiter }),
+      );
+      const events = await lines(reply);
+      expect(events[events.length - 1]).toEqual({
+        type: "error",
+        error: "model",
+        detail: "Gemini trả về HTTP 500",
+      });
+      expect(signals.get("writing-analysis-1")?.aborted).toBe(true);
+      expect(signals.get("writing-analysis-2")?.aborted).toBe(true);
+      expect(inFlight).toBe(0);
+      expect(calls).toHaveLength(3);
+      expect(vi.getTimerCount()).toBe(0);
+      expect("release" in limiter.take()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("aborts sibling speaking calls immediately on transcription and scoring failures", async () => {
+    // 1) Failure during parallel transcription (2 parts): sibling transcription aborts, scoring never runs.
+    {
+      const calls: string[] = [];
+      const signals = new Map<string, AbortSignal | undefined>();
+      let inFlight = 0;
+      const limiter = new GradeLimiter(20, 1);
+
+      const generate: Generate = async (request) => {
+        calls.push(request.label);
+        signals.set(request.label, request.signal);
+        inFlight++;
+        try {
+          if (request.label === "speaking-transcribe-0") {
+            throw Object.assign(new Error("busy"), { status: 503 });
+          }
+          return await waitForAbort(request.signal);
+        } finally {
+          inFlight--;
+        }
+      };
+
+      const reply = await handleSpeaking(
+        plainSpeaking(2),
+        deps({ generate: () => generate, limiter }),
+      );
+      expect(reply.status).toBe(502);
+      expect(signals.get("speaking-transcribe-1")?.aborted).toBe(true);
+      expect(inFlight).toBe(0);
+      expect(calls).toEqual(["speaking-transcribe-0", "speaking-transcribe-1"]);
+      expect("release" in limiter.take()).toBe(true);
+    }
+
+    // 2) Failure during parallel scoring (stream): sibling scoring calls abort cleanly.
+    {
+      vi.useFakeTimers();
+      try {
+        const calls: string[] = [];
+        const signals = new Map<string, AbortSignal | undefined>();
+        let inFlight = 0;
+        const limiter = new GradeLimiter(20, 1);
+        const okGenerate = speakingGenerate();
+        const cleanup = Promise.withResolvers<void>();
+
+        const generate: Generate = async (request) => {
+          calls.push(request.label);
+          signals.set(request.label, request.signal);
+          if (request.label.startsWith("speaking-transcribe")) {
+            return okGenerate(request);
+          }
+          inFlight++;
+          try {
+            if (request.label === "speaking-score-0") {
+              throw Object.assign(new Error("limit"), { status: 429 });
+            }
+            try {
+              return await waitForAbort(request.signal);
+            } finally {
+              await cleanup.promise;
+            }
+          } finally {
+            inFlight--;
+          }
+        };
+
+        const reply = await handleSpeaking(
+          streamingSpeaking(1),
+          deps({ generate: () => generate, limiter }),
+        );
+        const pending = lines(reply);
+        try {
+          await vi.waitFor(() => {
+            expect(signals.get("speaking-score-2")?.aborted).toBe(true);
+          });
+          await vi.advanceTimersByTimeAsync(0);
+          expect(inFlight).toBe(2);
+          expect(limiter.take()).toEqual({ retryAfter: 15 });
+        } finally {
+          cleanup.resolve();
+        }
+        const events = await pending;
+        expect(events[events.length - 1]).toEqual({
+          type: "error",
+          error: "model",
+          detail: "Gemini trả về HTTP 429",
+        });
+        expect(signals.get("speaking-score-1")?.aborted).toBe(true);
+        expect(signals.get("speaking-score-2")?.aborted).toBe(true);
+        expect(inFlight).toBe(0);
+        expect(
+          calls.filter((c) => c.startsWith("speaking-score")),
+        ).toHaveLength(3);
+        expect(vi.getTimerCount()).toBe(0);
+        expect("release" in limiter.take()).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+  });
+
+  it("aborts all in-flight Gemini calls and clears timers when the reader cancels the writing stream", async () => {
+    vi.useFakeTimers();
+    try {
+      const signals: (AbortSignal | undefined)[] = [];
+      const calls: string[] = [];
+      const logged: string[] = [];
+      let inFlight = 0;
+      const limiter = new GradeLimiter(20, 1);
+
+      const generate: Generate = async (request) => {
+        calls.push(request.label);
+        signals.push(request.signal);
+        inFlight++;
+        try {
+          return await waitForAbort(request.signal);
+        } finally {
+          inFlight--;
+        }
+      };
+
+      const reply = await handleGradeWriting(
+        streaming(body()),
+        deps({
+          generate: () => generate,
+          limiter,
+          log: (e) => logged.push(e),
+        }),
+      );
+      const reader = reply.body!.getReader();
+      await reader.read(); // "started"
+      await vi.waitFor(() => {
+        expect(inFlight).toBe(3);
+      });
+      expect(vi.getTimerCount()).toBe(1);
+
+      await reader.cancel();
+      expect(signals).toHaveLength(3);
+      expect(signals.every((s) => s?.aborted === true)).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+
+      await vi.waitFor(() => {
+        expect(inFlight).toBe(0);
+        expect("release" in limiter.take()).toBe(true);
+      });
+      expect(calls).toHaveLength(3);
+      expect(logged).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("aborts all in-flight Gemini calls and clears timers when the reader cancels the speaking stream", async () => {
+    vi.useFakeTimers();
+    try {
+      const signals: (AbortSignal | undefined)[] = [];
+      const calls: string[] = [];
+      const logged: string[] = [];
+      let inFlight = 0;
+      const limiter = new GradeLimiter(20, 1);
+
+      const generate: Generate = async (request) => {
+        calls.push(request.label);
+        signals.push(request.signal);
+        inFlight++;
+        try {
+          return await waitForAbort(request.signal);
+        } finally {
+          inFlight--;
+        }
+      };
+
+      const reply = await handleSpeaking(
+        streamingSpeaking(2),
+        deps({
+          generate: () => generate,
+          limiter,
+          log: (e) => logged.push(e),
+        }),
+      );
+      const reader = reply.body!.getReader();
+      await reader.read(); // "started"
+      await vi.waitFor(() => {
+        expect(inFlight).toBe(2);
+      });
+      expect(vi.getTimerCount()).toBe(1);
+
+      await reader.cancel();
+      expect(signals).toHaveLength(2);
+      expect(signals.every((s) => s?.aborted === true)).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+
+      await vi.waitFor(() => {
+        expect(inFlight).toBe(0);
+        expect("release" in limiter.take()).toBe(true);
+      });
+      expect(calls).toEqual(["speaking-transcribe-0", "speaking-transcribe-1"]);
+      expect(logged).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("aborts immediately and stops heartbeat when streamController.enqueue throws", async () => {
+    vi.useFakeTimers();
+    const originalEnqueue = ReadableStreamDefaultController.prototype.enqueue;
+    let enqueueCalls = 0;
+    const enqueueSpy = vi
+      .spyOn(ReadableStreamDefaultController.prototype, "enqueue")
+      .mockImplementation(function (
+        this: ReadableStreamDefaultController,
+        chunk,
+      ) {
+        enqueueCalls++;
+        // Allow "started" and initial "runs" progress, then fail on the heartbeat ping.
+        if (enqueueCalls >= 3) {
+          throw new TypeError("Invalid state: Controller is already closed");
+        }
+        return originalEnqueue.call(this, chunk);
+      });
+    try {
+      const signals: (AbortSignal | undefined)[] = [];
+      const calls: string[] = [];
+      let inFlight = 0;
+      const limiter = new GradeLimiter(20, 1);
+
+      const generate: Generate = async (request) => {
+        calls.push(request.label);
+        signals.push(request.signal);
+        inFlight++;
+        try {
+          return await waitForAbort(request.signal);
+        } finally {
+          inFlight--;
+        }
+      };
+
+      await handleGradeWriting(
+        streaming(body()),
+        deps({ generate: () => generate, limiter }),
+      );
+      await vi.waitFor(() => {
+        expect(inFlight).toBe(3);
+      });
+      expect(vi.getTimerCount()).toBe(1);
+
+      // Heartbeat fires -> streamController.enqueue throws -> send() catch aborts immediately.
+      await vi.advanceTimersByTimeAsync(HEARTBEAT_MS);
+
+      expect(signals).toHaveLength(3);
+      expect(signals.every((s) => s?.aborted === true)).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+      await vi.waitFor(() => {
+        expect(inFlight).toBe(0);
+        expect("release" in limiter.take()).toBe(true);
+      });
+      expect(calls).toHaveLength(3);
+    } finally {
+      enqueueSpy.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("aborts in-flight model work when request.signal aborts in non-stream and stream modes", async () => {
+    // Non-stream
+    {
+      const reqAbort = new AbortController();
+      const signals: (AbortSignal | undefined)[] = [];
+      let inFlight = 0;
+      const limiter = new GradeLimiter(20, 1);
+      const generate: Generate = async (request) => {
+        signals.push(request.signal);
+        inFlight++;
+        try {
+          return await waitForAbort(request.signal);
+        } finally {
+          inFlight--;
+        }
+      };
+
+      const pending = handleGradeWriting(
+        new Request("http://localhost/api/grade/writing", {
+          method: "POST",
+          headers: { [PASSCODE_HEADER]: env.GRADER_PASSCODE },
+          body: body(),
+          signal: reqAbort.signal,
+        }),
+        deps({ generate: () => generate, limiter }),
+      );
+      await vi.waitFor(() => {
+        expect(inFlight).toBe(3);
+      });
+      reqAbort.abort();
+      const reply = await pending;
+      expect(reply.status).toBe(502);
+      expect(signals.every((s) => s?.aborted === true)).toBe(true);
+      expect(inFlight).toBe(0);
+      expect("release" in limiter.take()).toBe(true);
+    }
+
+    // Stream
+    {
+      vi.useFakeTimers();
+      try {
+        const reqAbort = new AbortController();
+        const signals: (AbortSignal | undefined)[] = [];
+        let inFlight = 0;
+        const limiter = new GradeLimiter(20, 1);
+        const generate: Generate = async (request) => {
+          signals.push(request.signal);
+          inFlight++;
+          try {
+            return await waitForAbort(request.signal);
+          } finally {
+            inFlight--;
+          }
+        };
+
+        await handleSpeaking(
+          streamingSpeaking(1, reqAbort.signal),
+          deps({ generate: () => generate, limiter }),
+        );
+        await vi.waitFor(() => {
+          expect(inFlight).toBe(1);
+        });
+        reqAbort.abort();
+        expect(signals[0]?.aborted).toBe(true);
+        expect(vi.getTimerCount()).toBe(0);
+        await vi.waitFor(() => {
+          expect(inFlight).toBe(0);
+          expect("release" in limiter.take()).toBe(true);
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+  });
+});

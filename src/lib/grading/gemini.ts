@@ -41,7 +41,9 @@ export function geminiGenerate(apiKey = process.env.GEMINI_API_KEY): Generate {
   if (!apiKey) throw new Error("GEMINI_API_KEY chưa được đặt");
   let client: InstanceType<GoogleModule["GoogleGenAI"]> | undefined;
   return async (request: GenerateRequest) => {
+    request.signal?.throwIfAborted();
     const google = await (loaded ??= import("@google/genai"));
+    request.signal?.throwIfAborted();
     client ??= new google.GoogleGenAI({ apiKey });
     const contents = [
       {
@@ -59,9 +61,7 @@ export function geminiGenerate(apiKey = process.env.GEMINI_API_KEY): Generate {
       },
     ];
     for (let attempt = 0; ; attempt++) {
-      if (request.signal?.aborted) {
-        throw request.signal.reason ?? new Error("Aborted");
-      }
+      request.signal?.throwIfAborted();
       const perCallSignal = AbortSignal.timeout(CALL_TIMEOUT_MS);
       const abortSignal = request.signal
         ? AbortSignal.any([request.signal, perCallSignal])
@@ -80,11 +80,12 @@ export function geminiGenerate(apiKey = process.env.GEMINI_API_KEY): Generate {
             },
           },
         });
+        abortSignal.throwIfAborted();
         const text = response.text;
         if (!text) throw new Error("model trả về rỗng");
         return JSON.parse(text);
       } catch (error) {
-        if (request.signal?.aborted) throw error;
+        request.signal?.throwIfAborted();
         const status =
           error && typeof error === "object"
             ? (error as { status?: number }).status
