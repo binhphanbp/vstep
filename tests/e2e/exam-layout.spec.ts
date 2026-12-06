@@ -67,6 +67,54 @@ test("the room fits the screen: the page does not scroll and both bars stay in v
   expect(frame.lastQuestion.top).toBeGreaterThan(frame.head.bottom);
 });
 
+test("the Reading 40-question palette never overlaps Nháp or navigation buttons on laptop widths", async ({
+  page,
+}) => {
+  for (const width of [1280, 1024]) {
+    await page.setViewportSize({ width, height: 800 });
+    await sit(page);
+    await expect(page.locator(".exam-palette button")).toHaveCount(40);
+    const rects = await page.evaluate(() => {
+      const tool = document
+        .querySelector(".exam-tool")!
+        .getBoundingClientRect();
+      const paletteEl = document.querySelector(".exam-palette")!;
+      const palette = paletteEl.getBoundingClientRect();
+      const end = document
+        .querySelector(".exam-bar-end")!
+        .getBoundingClientRect();
+      const buttons = [
+        ...document.querySelectorAll(".exam-palette button"),
+      ].map((el) => el.getBoundingClientRect());
+      const minButtonLeft = Math.min(...buttons.map((b) => b.left));
+      const maxButtonRight = Math.max(...buttons.map((b) => b.right));
+      return {
+        tool,
+        palette,
+        end,
+        minButtonLeft,
+        maxButtonRight,
+        overflowX: getComputedStyle(paletteEl).overflowX,
+        scrollWidth: paletteEl.scrollWidth,
+        clientWidth: paletteEl.clientWidth,
+      };
+    });
+    expect(rects.palette.left).toBeGreaterThanOrEqual(rects.tool.right - 0.5);
+    expect(rects.palette.right).toBeLessThanOrEqual(rects.end.left + 0.5);
+    if (width >= 1280) {
+      // Standard laptops fit all 40 questions cleanly without clipping or scrolling.
+      expect(rects.scrollWidth).toBeLessThanOrEqual(rects.clientWidth + 1);
+      expect(rects.minButtonLeft).toBeGreaterThanOrEqual(
+        rects.tool.right - 0.5,
+      );
+      expect(rects.maxButtonRight).toBeLessThanOrEqual(rects.end.left + 0.5);
+    } else {
+      // Narrower screens clip safely inside the scrollable palette without painting over neighbors.
+      expect(rects.overflowX).toBe("auto");
+    }
+  }
+});
+
 test("the passage and the questions scroll on their own, and nothing else moves", async ({
   page,
 }) => {

@@ -428,8 +428,9 @@ async function speech() {
   const ids = sample(
     Object.keys(scores).filter(
       (id) =>
-        (splitOf(id) === split && existsSync(join(wavDir, `${id}.WAV`))) ||
-        existsSync(join(wavDir, `${id}.wav`)),
+        splitOf(id) === split &&
+        (existsSync(join(wavDir, `${id}.WAV`)) ||
+          existsSync(join(wavDir, `${id}.wav`))),
     ),
     n,
     41,

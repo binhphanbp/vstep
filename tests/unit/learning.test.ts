@@ -7,6 +7,7 @@ import {
   TYPE_EVIDENCE_MINIMUM,
   TYPE_STEP_MINIMUM,
   addSavedWord,
+  dayLabel,
   dueVocabulary,
   searchFold,
   vocabularyDeck,
@@ -23,6 +24,8 @@ import {
   examWeekPlan,
   freshState,
   getExamStages,
+  hasSatTimedExam,
+  hasStudiedOnDay,
   matchingActiveExam,
   libraryKey,
   localDay,
@@ -34,6 +37,8 @@ import {
   objectiveInsights,
   insightAdvice,
   openVocabulary,
+  paperRunSeconds,
+  paperRunWorked,
   personalizeLegacyState,
   profileSchema,
   questionTypeStats,
@@ -47,8 +52,12 @@ import {
   spareStep,
   stateSchema,
   streak,
+  studyMinutesOnDay,
+  studyStreak,
   todayPlan,
+  totalStudyMinutes,
   type Attempt,
+  type PaperRun,
   weakQuestionTypes,
   whatsNext,
   whenLabel,
@@ -1904,5 +1913,138 @@ describe("the vocabulary garden's own cards and rare paths", () => {
     expect(searchFold("e\u0302\u0301")).toBe(searchFold("\u1ebf"));
     expect(searchFold("BỀN").includes(searchFold("ben"))).toBe(true);
     expect(searchFold("")).toBe("");
+  });
+});
+
+describe("dates are written in Vietnam time", () => {
+  it("names the day in Hà Nội, whatever the device's zone", () => {
+    // 17:30 UTC on the 8th is already half past midnight on the 9th in Vietnam.
+    expect(dayLabel("2026-10-08T17:30:00.000Z")).toBe("9/10/2026");
+    expect(dayLabel("2026-10-08T16:59:00.000Z")).toBe("8/10/2026");
+    // An exam day is stored as a date and read at noon Vietnam time.
+    expect(dayLabel("2026-10-09T12:00:00+07:00")).toBe("9/10/2026");
+    expect(dayLabel(Date.parse("2026-10-08T17:30:00.000Z"))).toBe("9/10/2026");
+    expect(dayLabel("not a date")).toBe("");
+  });
+});
+
+describe("unified study metrics across lessons, full exams, and imported papers", () => {
+  it("credits worked paper-bank sittings in minutes, streak, milestones, and exam-week plan while ignoring empty abandoned sittings", () => {
+    const day1Start = Date.parse("2026-09-07T10:00:00+07:00");
+    const day2Start = Date.parse("2026-09-08T10:00:00+07:00");
+    const abandoned: PaperRun = {
+      id: "empty-timeout",
+      paperId: "132",
+      version: 1,
+      startedAt: day1Start,
+      stage: 3,
+      deadline: day1Start + 172 * 60_000,
+      material: 0,
+      answers: {},
+      essays: {},
+      spoken: [],
+      stageEnds: [
+        day1Start + 40 * 60_000,
+        day1Start + 100 * 60_000,
+        day1Start + 160 * 60_000,
+        day1Start + 172 * 60_000,
+      ],
+      finishedAt: new Date(day1Start + 172 * 60_000).toISOString(),
+    };
+    expect(paperRunWorked(abandoned)).toBe(false);
+    expect(paperRunSeconds(abandoned)).toBe(0);
+
+    const workedDay1: PaperRun = {
+      ...abandoned,
+      id: "worked-132",
+      answers: { "132-reading-1-1": 1 },
+      stageEnds: [day1Start + 25 * 60_000],
+      only: 1,
+      stage: 1,
+      finishedAt: new Date(day1Start + 25 * 60_000).toISOString(),
+    };
+    const workedFullDay2: PaperRun = {
+      ...abandoned,
+      id: "worked-full-133",
+      paperId: "133",
+      startedAt: day2Start,
+      answers: { "133-listening-1-1": 0, "133-reading-1-1": 2 },
+      essays: { "133-writing-1": "Dear Sam, thank you for writing to me." },
+      stageEnds: [
+        day2Start + 30 * 60_000,
+        day2Start + 75 * 60_000,
+        day2Start + 120 * 60_000,
+        day2Start + 130 * 60_000,
+      ],
+      finishedAt: new Date(day2Start + 130 * 60_000).toISOString(),
+    };
+
+    const state = {
+      ...freshState(),
+      profile: { ...freshState().profile, examDate: "2026-09-28" },
+      paperRuns: [abandoned, workedDay1, workedFullDay2],
+    };
+    expect(studyMinutesOnDay(state, "2026-09-07")).toBe(25);
+    expect(studyMinutesOnDay(state, "2026-09-08")).toBe(130);
+    expect(totalStudyMinutes(state)).toBe(155);
+    expect(hasStudiedOnDay(state, "2026-09-07")).toBe(true);
+    expect(studyStreak(state, now)).toBe(2);
+    expect(hasSatTimedExam(state)).toBe(true);
+    expect(milestones(state, now).map((m) => m.id)).toContain("exam:first");
+    expect(
+      examWeekPlan({ ...state, paperRuns: [abandoned] }, now)!.thisWeek,
+    ).toContain("Làm một đề đủ cấu trúc trước khi vào hai tuần cuối");
+    expect(examWeekPlan(state, now)!.thisWeek).not.toContain(
+      "Làm một đề đủ cấu trúc trước khi vào hai tuần cuối",
+    );
+  });
+
+  it("weights Task 2 essay time 2:1 on both full Exam 01 and full Exam 02", () => {
+    for (const [mode, task1Id, task2Id] of [
+      ["full", "writing-email", "writing-essay"],
+      ["full2", "exam2-writing-1", "exam2-writing-2"],
+    ] as const) {
+      const startedAt = 1_000;
+      const state = {
+        ...freshState(),
+        exam: {
+          id: `sit-${mode}`,
+          mode,
+          startedAt,
+          deadline: startedAt + 60 * 60_000,
+          stage: 2,
+          stageStartedAt: startedAt,
+          answers: {},
+          writing: "Dear friend, here is my task one response.",
+          writingTask2: "Here is my task two essay response.",
+          finished: false,
+        },
+      };
+      const next = advanceExam(state, startedAt + 30 * 60_000, true);
+      const t1 = next.attempts.find(
+        (a) => a.id === `exam:sit-${mode}:${task1Id}`,
+      )!;
+      const t2 = next.attempts.find(
+        (a) => a.id === `exam:sit-${mode}:${task2Id}`,
+      )!;
+      expect(t1.seconds).toBe(10 * 60);
+      expect(t2.seconds).toBe(20 * 60);
+    }
+  });
+
+  it("deduplicates legacy savedWords that already have an authored vocabulary card", () => {
+    const legacy = {
+      ...freshState(),
+      savedWords: {
+        frm4: { addedAt: "2026-09-01T10:00:00.000Z" },
+        rc4: { addedAt: "2026-09-01T10:00:00.000Z" },
+      },
+    };
+    expect(savedWords(legacy).map((card) => card.id)).toEqual(["w:rc4"]);
+    expect(
+      vocabularyDeck(legacy).filter(
+        (card) => card.word.toLowerCase() === "manageable",
+      ),
+    ).toHaveLength(1);
   });
 });

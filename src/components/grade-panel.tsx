@@ -39,7 +39,13 @@ import { requirementsFor } from "@/lib/grading/requirements";
 import { BAND_LABEL, WRITING_CRITERIA, bandOf } from "@/lib/grading/scores";
 import type { WritingBlock } from "@/lib/grading/measures";
 import { RUBRIC_SOURCE, WRITING_RUBRIC } from "@/lib/rubric/vstep-3-5";
-import { addGrade, inputHashOf, type StoredGrade } from "@/lib/grades";
+import {
+  addGrade,
+  inputHashOf,
+  isSpeakingGrade,
+  type AnyStoredGrade,
+  type StoredGrade,
+} from "@/lib/grades";
 import { wordCount } from "@/lib/learning";
 
 export const failureText: Record<RequestFailure, (wait?: number) => string> = {
@@ -117,9 +123,11 @@ export function GradePanel({
     () => requirementsFor(slotId, prompt),
     [slotId, prompt],
   );
-  const stored = (state.grades as Record<string, StoredGrade> | undefined)?.[
-    id
-  ];
+  const rawStored = (
+    state.grades as Record<string, AnyStoredGrade> | undefined
+  )?.[id];
+  const stored =
+    rawStored && !isSpeakingGrade(rawStored) ? rawStored : undefined;
   const [currentHash, setCurrentHash] = useState("");
   useEffect(() => {
     let alive = true;
@@ -211,10 +219,11 @@ export function GradePanel({
   const running = phase.name === "running";
   const headingId = `grade-${id}`;
   return (
-    <section className="grade-panel" aria-labelledby={headingId}>
-      <h4 id={headingId}>
+    // A group, not a landmark: a sitting has one panel per essay, with the same name.
+    <section className="grade-panel" role="group" aria-labelledby={headingId}>
+      <h3 id={headingId}>
         <Sparkles size={15} aria-hidden="true" /> Chấm bằng AI
-      </h4>
+      </h3>
       {!requirements && !stored ? (
         <p className="help-copy">{failureText["no-requirements"]()}</p>
       ) : !hasText && !stored ? (
@@ -331,7 +340,7 @@ export function GradeResult({
         rubric={WRITING_RUBRIC}
         criteria={grade.criteria}
       />
-      <h5>Các ý đề yêu cầu</h5>
+      <h4>Các ý đề yêu cầu</h4>
       <ul className="grade-requirements">
         {grade.requirements.map((requirement) => (
           <li key={requirement.id}>
@@ -353,7 +362,7 @@ export function GradeResult({
           </li>
         ))}
       </ul>
-      <h5>Lỗi tìm thấy ({grade.errors.length})</h5>
+      <h4>Lỗi tìm thấy ({grade.errors.length})</h4>
       {grade.errors.length === 0 ? (
         <p className="help-copy">
           Không có lỗi nào được xác nhận qua các lần chấm.

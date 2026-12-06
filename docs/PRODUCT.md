@@ -9,8 +9,8 @@ Một người học tại TP.HCM, cần một chứng chỉ nhưng cũng cần 
 | Không biết hôm nay học gì    | Chọn tối đa 8 bài vừa quỹ thời gian; ưu tiên kỹ năng, sở thích, bài chưa học và kết quả các ngày trước          | Kế hoạch giữ ổn định trong ngày; bài hoàn thành có dấu kiểm                 |
 | Áp lực, học đứt nhịp         | Chọn mức năng lượng; ngày mệt giảm ngân sách xuống tối đa 15 phút                                               | Chuỗi ngày không phạt trước khi ngày hiện tại kết thúc, theo giờ Việt Nam   |
 | Làm nhiều mà lặp lỗi         | Kết quả tách theo dạng câu và độ chắc chắn; câu sai vào sổ tay, làm lại trước khi xem giải thích, xếp lịch ôn   | Ưu tiên lỗi sai dù rất chắc; chỉ ra câu đúng nhưng còn phân vân             |
-| Học từ rồi quên              | 68 thẻ có phiên âm, nghĩa, ví dụ, giọng đọc; lịch ôn theo mức nhớ                                               | Chưa nhớ: 10 phút; khó: một ngày; nhớ: tăng khoảng cách; đây là tự đánh giá |
-| Ngại viết và nói             | Nháp tự lưu, đếm từ, tiêu chí tự kiểm tra, bài viết mẫu; ghi âm, nghe lại, tải bản ghi                          | Không tự tạo điểm chấm cho văn bản hay bản ghi                              |
+| Học từ rồi quên              | 68 thẻ có phiên âm, nghĩa, ví dụ, giọng đọc; bôi đen từ tiếng Anh để tra nghĩa tại chỗ và gieo thẻ mới kèm câu ngữ cảnh; lịch ôn theo mức nhớ | Chưa nhớ: 10 phút; khó: một ngày; nhớ: tăng khoảng cách; đây là tự đánh giá |
+| Ngại viết và nói             | Nháp tự lưu, đếm từ, tiêu chí tự kiểm tra, bài viết mẫu; ghi âm, nghe lại, tải bản ghi; chấm ước lượng tùy chọn bằng AI (Gemini) khi người học bấm | Điểm AI luôn ghi rõ là ước lượng tham khảo, không phải điểm thi chính thức |
 | Nháp và ghi chú ra giấy rồi thất lạc | Ô nháp ở từng phần, nút “Tô câu” trên bài đọc và đề bài, ghi chú bằng lời của mình dưới từng câu sau khi chữa bài; Sổ ghi chú để tìm không cần gõ dấu, đánh dấu cần nhớ, in | Nháp và câu tô thuộc về lượt làm (làm lại là trang trắng), ghi chú thuộc về câu hỏi và chỉ hiện sau khi đã biết đáp án; nằm trên máy, đi theo bản sao lưu, có nhắc sao lưu; không vào file báo lỗi, không gửi AI |
 | Lo thao tác và thời gian thi | Buổi rút gọn 51 phút hoặc đủ cấu trúc 172 phút; đồng hồ theo deadline tuyệt đối; lưu và chuyển phần khi hết giờ | Tách rõ hai chế độ, không quy đổi điểm sang chứng chỉ                       |
 | Mất tiến độ khi crash        | Ghi đồng bộ đáp án/nháp vào thiết bị; phục hồi đồng hồ; bản sao JSON; kho bản ghi IndexedDB                     | Dữ liệu hỏng không bị ghi đè; lỗi lưu được hiển thị                         |
@@ -47,7 +47,7 @@ Nguồn định dạng đối chiếu: [ULIS VSTEP Test format](https://vstep.vn
 
 1. Nghiệm thu đồng bộ Supabase trên hai thiết bị thật. Dự án, migration, tài khoản, RLS và luồng lưu/tải trên một thiết bị local đã kiểm tra; CI kiểm tra SQL/RLS bằng PostgreSQL trong PGlite.
 2. Giáo viên thẩm định bộ đề đủ cấu trúc đã có; mở rộng ngân hàng độc lập có quyền sử dụng, thay giọng tổng hợp bằng bản thu người nói và hiệu chuẩn độ khó. Một đề tự biên soạn chưa đủ cho chương trình luyện dài hạn.
-3. Chấm Viết/Nói bằng AI (Gemini) theo thang VSTEP, luôn hiển thị giới hạn độ tin cậy và nhãn “điểm ước lượng”; kế hoạch ở [PLAN-CHAM-AI.md](PLAN-CHAM-AI.md), chưa triển khai.
+3. Chấm Viết/Nói bằng AI (Gemini) theo thang CEFR/VSTEP đã triển khai ở mức ước lượng tham khảo ([PLAN-CHAM-AI.md](PLAN-CHAM-AI.md)); các cổng kiểm định độ tương quan vẫn giữ thận trọng và luôn gắn nhãn “chỉ là ước lượng, có thể lệch so với điểm thi thật”.
 4. Bản HTTPS pilot đã có tại `https://vstep-turtle.vercel.app`; tiếp tục thử đăng nhập/sync, micro/giọng đọc trên đúng điện thoại và máy tính người học sử dụng, kiểm tra khôi phục dữ liệu thật và sao lưu vận hành.
 5. Cá nhân hoá nội dung sâu hơn khi có trình độ, mục tiêu, ngày thi và sở thích thực của người học. Tên thân mật hiện là “Gùa/Rùa”; các mục còn lại cấu hình được và không tự bịa thông tin.
 

@@ -180,7 +180,9 @@ export function ScratchReview({
   place: NotePlace;
 }) {
   const { update, toast } = useStudy();
-  const [kept, setKept] = useState(false);
+  const [keptFor, setKeptFor] = useState<string | null>(null);
+  const signature = `${place.anchor.sourceId}:${place.anchor.label}:${text ?? ""}`;
+  const kept = keptFor === signature;
   if (!text) return null;
   return (
     <details className="scratch scratch-review">
@@ -205,7 +207,7 @@ export function ScratchReview({
           );
           if (outcome?.error) toast(outcome.error);
           else {
-            setKept(true);
+            setKeptFor(signature);
             toast("Đã lưu nháp thành ghi chú. Xem trong Sổ ghi chú.");
           }
         }}

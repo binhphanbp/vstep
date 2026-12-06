@@ -9,11 +9,17 @@ import { STATE_REV, healStripped } from "./recovery";
 const KEY = "may-study-v1";
 const unreadableMessage =
   "Không đọc được dữ liệu thiết bị. Bản gốc chưa bị ghi đè; vào Cài đặt để xuất bản gốc hoặc nhập bản sao hợp lệ.";
-type Snapshot = { state: StudyState; ready: boolean; storageError: string };
+type Snapshot = {
+  state: StudyState;
+  ready: boolean;
+  storageError: string;
+  storageCorrupt: boolean;
+};
 const serverSnapshot: Snapshot = {
   state: freshState(),
   ready: false,
   storageError: "",
+  storageCorrupt: false,
 };
 let snapshot = serverSnapshot;
 const listeners = new Set<() => void>();
@@ -67,6 +73,7 @@ function persistHealed(healed: StudyState, expectedRaw: string): StudyState {
 function readInitial() {
   let state = freshState();
   let storageError = "";
+  let storageCorrupt = false;
   try {
     const raw = localStorage.getItem(KEY);
     lastRaw = raw;
@@ -77,12 +84,13 @@ function readInitial() {
     }
   } catch {
     storageError = unreadableMessage;
+    storageCorrupt = true;
   }
-  snapshot = { state, storageError, ready: true };
+  snapshot = { state, storageError, storageCorrupt, ready: true };
   initialized = true;
 }
 function onStorage(event: StorageEvent) {
-  if (event.key !== KEY || !event.newValue || snapshot.storageError) return;
+  if (event.key !== KEY || !event.newValue || snapshot.storageCorrupt) return;
   lastRaw = event.newValue;
   try {
     const incoming = personalizeLegacyState(
@@ -110,7 +118,11 @@ function onStorage(event: StorageEvent) {
       healedListeners.forEach((listener) => listener());
     }
   } catch {
-    snapshot = { ...snapshot, storageError: unreadableMessage };
+    snapshot = {
+      ...snapshot,
+      storageError: unreadableMessage,
+      storageCorrupt: true,
+    };
     emit();
   }
 }
@@ -146,7 +158,7 @@ export function currentBackupState(): StudyState {
 export function updateStudy(fn: (state: StudyState) => StudyState) {
   if (!initialized) readInitial();
   // Read a more recent snapshot before applying a mutation from another tab.
-  if (!snapshot.storageError) {
+  if (!snapshot.storageCorrupt) {
     try {
       const raw = localStorage.getItem(KEY);
       if (raw && raw !== lastRaw) {
@@ -165,7 +177,11 @@ export function updateStudy(fn: (state: StudyState) => StudyState) {
         }
       }
     } catch {
-      snapshot = { ...snapshot, storageError: unreadableMessage };
+      snapshot = {
+        ...snapshot,
+        storageError: unreadableMessage,
+        storageCorrupt: true,
+      };
       emit();
     }
   }
@@ -179,17 +195,19 @@ export function updateStudy(fn: (state: StudyState) => StudyState) {
     ).toISOString(),
   };
   let storageError = snapshot.storageError;
-  if (!storageError) {
+  const storageCorrupt = snapshot.storageCorrupt;
+  if (!storageCorrupt) {
     try {
       const raw = JSON.stringify(state);
       localStorage.setItem(KEY, raw);
       lastRaw = raw;
+      storageError = "";
     } catch {
       storageError =
         "Không lưu được trên thiết bị. Thay đổi mới đang ở phiên này; hãy xuất bản sao trong Cài đặt trước khi đóng trang.";
     }
   }
-  snapshot = { state, ready: true, storageError };
+  snapshot = { state, ready: true, storageError, storageCorrupt };
   emit();
 }
 export function replaceStudy(input: unknown) {
@@ -218,7 +236,7 @@ export function replaceStudy(input: unknown) {
   } catch {
     throw Error("Không đủ bộ nhớ để nhập dữ liệu. Bản hiện tại vẫn được giữ.");
   }
-  snapshot = { state, ready: true, storageError: "" };
+  snapshot = { state, ready: true, storageError: "", storageCorrupt: false };
   emit();
 }
 

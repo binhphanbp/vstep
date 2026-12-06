@@ -164,17 +164,22 @@ export function NotesPage() {
 
       <BackupNudge />
       {live.length === 0 ? (
-        <div className="empty-state">
-          <StickyNote size={32} />
-          <h2>Chưa có ghi chú nào</h2>
-          <p>
-            Sau khi nộp bài, bấm “Ghi chú cho câu này” ở câu bạn muốn nhớ. Ghi
-            chú hiện lại mỗi lần bạn chữa câu đó, và được gom về đây.
-          </p>
-          <Link className="button primary" href="/papers">
-            Về kho đề
-          </Link>
-        </div>
+        <>
+          {deleted && (
+            <UndoDelete key={deleted} id={deleted} onDone={clearUndo} />
+          )}
+          <div className="empty-state">
+            <StickyNote size={32} />
+            <h2>Chưa có ghi chú nào</h2>
+            <p>
+              Sau khi nộp bài, bấm “Ghi chú cho câu này” ở câu bạn muốn nhớ. Ghi
+              chú hiện lại mỗi lần bạn chữa câu đó, và được gom về đây.
+            </p>
+            <Link className="button primary" href="/papers">
+              Về kho đề
+            </Link>
+          </div>
+        </>
       ) : (
         <>
           <div className="filters no-print">
@@ -216,7 +221,7 @@ export function NotesPage() {
               }}
             />
           </div>
-          <div className="filters no-print">
+          <div className="filters notes-toolbar-sub no-print">
             <div className="note-select">
               <label htmlFor="note-group">Đề và bài</label>
               <select
@@ -248,7 +253,7 @@ export function NotesPage() {
             </div>
             <button
               type="button"
-              className="button secondary small"
+              className="button secondary small notes-print-btn"
               onClick={() => window.print()}
               disabled={!matches.length}
             >
@@ -256,12 +261,14 @@ export function NotesPage() {
               In danh sách này
             </button>
           </div>
-          {deleted && <UndoDelete id={deleted} onDone={clearUndo} />}
-          <p className="help-copy" role="status">
-            {filtered
-              ? `${matches.length}/${live.length} ghi chú phù hợp.`
-              : `${live.length} ghi chú.`}
-          </p>
+          {deleted && (
+            <UndoDelete key={deleted} id={deleted} onDone={clearUndo} />
+          )}
+          {filtered && (
+            <p className="help-copy notes-filter-status" role="status">
+              {matches.length}/{live.length} ghi chú phù hợp.
+            </p>
+          )}
           {matches.length === 0 ? (
             <div className="empty-state">
               <h2>Không có ghi chú phù hợp</h2>
@@ -353,6 +360,7 @@ export function NotesPage() {
                         restoreNote(s, note.id),
                       );
                       if (outcome?.error) toast(outcome.error);
+                      else if (deleted === note.id) setDeleted(null);
                     }}
                   >
                     <RotateCcw size={14} />
@@ -366,8 +374,10 @@ export function NotesPage() {
                         window.confirm(
                           "Xóa hẳn ghi chú này? Việc này không thể hoàn tác.",
                         )
-                      )
+                      ) {
                         update((s) => eraseNote(s, note.id));
+                        if (deleted === note.id) setDeleted(null);
+                      }
                     }}
                   >
                     <Trash2 size={14} />
@@ -386,8 +396,10 @@ export function NotesPage() {
                   window.confirm(
                     `Xóa hẳn ${bin.length} ghi chú đã xóa? Việc này không thể hoàn tác.`,
                   )
-                )
+                ) {
                   update((s) => emptyBin(s));
+                  setDeleted(null);
+                }
               }}
             >
               <Trash2 size={14} />
