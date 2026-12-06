@@ -594,6 +594,40 @@ test("corrupt local state is preserved instead of overwritten", async ({
   for await (const chunk of saved) chunks.push(chunk as Buffer);
   expect(Buffer.concat(chunks).toString()).toContain("corrupt-json");
 });
+test("another tab repairs storage without losing this tab's unsaved changes", async ({
+  page,
+}) => {
+  const other = await page.context().newPage();
+  await other.goto("/");
+  const restored = freshState();
+  restored.profile.name = "Bản đã phục hồi";
+  restored.profile.onboarded = true;
+  await other.evaluate((state) => {
+    localStorage.setItem("may-study-v1", JSON.stringify(state));
+  }, restored);
+  await page.goto("/settings");
+  const name = page.getByPlaceholder("Tên hoặc biệt danh");
+  await expect(name).toHaveValue(restored.profile.name);
+
+  await other.evaluate(() => localStorage.setItem("may-study-v1", "corrupt"));
+  const warning = page.locator("main [role=alert]");
+  await expect(warning).toContainText("Bản gốc chưa bị ghi đè");
+  await name.fill("Chỉ lưu trong tab này");
+  await page.getByRole("button", { name: "Lưu nhịp học của mình" }).click();
+
+  await other.evaluate((state) => {
+    localStorage.setItem("may-study-v1", JSON.stringify(state));
+  }, restored);
+
+  await expect(warning).toHaveCount(0);
+  await expect(name).toHaveValue(restored.profile.name);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Tải bản sao chưa lưu" }).click();
+  const file = await (await download).path();
+  expect(JSON.parse(readFileSync(file, "utf8")).profile.name).toBe(
+    "Chỉ lưu trong tab này",
+  );
+});
 test("recording uses a real MediaRecorder and survives reload", async ({
   browser,
 }) => {

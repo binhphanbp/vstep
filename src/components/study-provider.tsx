@@ -23,6 +23,7 @@ type Context = {
   ready: boolean;
   storageError: string;
   storageCorrupt: boolean;
+  recoveryBackups: readonly StudyState[];
   update: (fn: (s: StudyState) => StudyState) => void;
   addAttempt: (a: Attempt) => void;
   replace: (s: unknown) => void;

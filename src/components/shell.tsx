@@ -25,6 +25,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useStudy } from "./study-provider";
 import { watchErrors } from "@/lib/error-log";
 import { studyStreak, daysUntil, todayPlan } from "@/lib/learning";
+import { downloadJson } from "@/lib/download";
 import { TOUR_OPEN_EVENT, requestGuidedTour } from "@/lib/tour";
 const nav = [
   { href: "/", label: "Góc học hôm nay", icon: LayoutDashboard },
@@ -47,7 +48,7 @@ function otherLabel(pathname: string) {
 }
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { state, ready, storageError } = useStudy();
+  const { state, ready, storageError, recoveryBackups } = useStudy();
   const [mobile, setMobile] = useState(false);
   const [drawerAnimating, setDrawerAnimating] = useState(false);
   const sidebar = useRef<HTMLElement>(null);
@@ -352,6 +353,30 @@ export function Shell({ children }: { children: ReactNode }) {
           {storageError && (
             <div className="notice error" role="alert">
               {storageError}
+            </div>
+          )}
+          {recoveryBackups.length > 0 && (
+            <div className="notice" role="status">
+              Bộ lưu trữ đã hoạt động lại. Bạn có thể tải bản sao chứa các thay
+              đổi chưa lưu trong tab này trước khi đóng trang.
+              {recoveryBackups.map((backup, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  className="button secondary"
+                  onClick={() =>
+                    downloadJson(
+                      backup,
+                      "may-recovery-" +
+                        backup.updatedAt.replaceAll(":", "-") +
+                        ".json",
+                    )
+                  }
+                >
+                  Tải bản sao chưa lưu{" "}
+                  {recoveryBackups.length > 1 ? index + 1 : ""}
+                </button>
+              ))}
             </div>
           )}
           {ready ? (
