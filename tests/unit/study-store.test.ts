@@ -78,6 +78,7 @@ it("preserves data that becomes corrupt while the app is open", async () => {
   }));
   expect(values.get("may-study-v1")).toBe("corrupt-external-data");
   expect(store.getSnapshot().storageError).toBeTruthy();
+  expect(store.getSnapshot().storageCorrupt).toBe(true);
   expect(store.getSnapshot().state.profile.name).toBe("New name");
   stop();
 });
@@ -108,8 +109,20 @@ it("does not lose in-memory data when storage is full and restore fails", async 
   }));
   expect(store.getSnapshot().state.profile.name).toBe("Keep me");
   expect(store.getSnapshot().storageError).toBeTruthy();
+  expect(store.getSnapshot().storageCorrupt).toBe(false);
   expect(() => store.replaceStudy(freshState())).toThrow();
   expect(store.getSnapshot().state.profile.name).toBe("Keep me");
+  // Once space returns, the next mutation succeeds and clears the quota warning.
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+  });
+  store.updateStudy((s) => ({
+    ...s,
+    profile: { ...s.profile, name: "Saved again" },
+  }));
+  expect(store.getSnapshot().storageError).toBe("");
+  expect(store.getSnapshot().state.profile.name).toBe("Saved again");
   stop();
 });
 

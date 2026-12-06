@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Generate, GenerateRequest } from "../../src/lib/grading/generate";
 import { gradeKey } from "../../src/lib/grading/generate";
 import { GATES, type Gates } from "../../src/lib/grading/gates";
@@ -330,7 +330,7 @@ describe("grading a piece of writing", () => {
   it("aborts sibling runs immediately when one branch fails and skips follow-up score calls", async () => {
     const signals = new Map<string, AbortSignal | undefined>();
     const labels: string[] = [];
-    let releaseLateAnalysis: (() => void) | undefined;
+    const analysis = Promise.withResolvers<void>();
     const generate: Generate = async (request) => {
       labels.push(request.label);
       signals.set(request.label, request.signal);
@@ -339,9 +339,7 @@ describe("grading a piece of writing", () => {
       }
       if (request.label === "writing-analysis-1") {
         // Even if a sibling resolves late after ignoring abort, oneRun must not proceed to scoring.
-        await new Promise<void>((resolve) => {
-          releaseLateAnalysis = resolve;
-        });
+        await analysis.promise;
         return { requirements: [], errors: [] };
       }
       return new Promise((_, reject) => {
@@ -353,16 +351,16 @@ describe("grading a piece of writing", () => {
       });
     };
 
-    await expect(
-      gradeWriting(input, { generate, gates: open }),
-    ).rejects.toMatchObject({ status: 429 });
-
-    expect(signals.get("writing-analysis-1")?.aborted).toBe(true);
-    expect(signals.get("writing-analysis-2")?.aborted).toBe(true);
-
-    releaseLateAnalysis?.();
-    await Promise.resolve();
-    await Promise.resolve();
+    const grading = gradeWriting(input, { generate, gates: open });
+    try {
+      await vi.waitFor(() => {
+        expect(signals.get("writing-analysis-1")?.aborted).toBe(true);
+        expect(signals.get("writing-analysis-2")?.aborted).toBe(true);
+      });
+    } finally {
+      analysis.resolve();
+    }
+    await expect(grading).rejects.toMatchObject({ status: 429 });
     expect(labels.filter((l) => l.startsWith("writing-score"))).toHaveLength(0);
   });
 });

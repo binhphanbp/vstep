@@ -46,6 +46,11 @@ export const APPROVED_REQUIREMENTS: Record<string, Requirement[]> = {
     point("r2", "describe what to look for near your home"),
     point("r3", "say what to do if they get lost"),
   ],
+  "exam2-writing-1": [
+    point("r1", "explain how the closure of the bicycle store affects you"),
+    point("r2", "suggest one alternative arrangement"),
+    point("r3", "ask one question about the repairs"),
+  ],
   "review-1309-writing-2": [
     point(
       "r1",

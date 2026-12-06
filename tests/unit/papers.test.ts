@@ -7,13 +7,16 @@ import {
   SPEAKING_PARTS,
   advancePaperRun,
   isFinalStage,
+  isPaperFlagged,
   itemStatus,
   paperCatalog,
+  paperFlaggedCount,
   paperScore,
   partBreakdown,
   readingPalette,
   runStages,
   stageMinutes,
+  togglePaperFlag,
   type Paper,
 } from "../../src/lib/papers";
 
@@ -366,5 +369,29 @@ describe("imported exam papers", () => {
     expect(
       addPaperRun([{ ...firstRun(papers[1]), id: "other" }], next).reused,
     ).toBeUndefined();
+  });
+
+  it("flags and unflags questions per section while keeping backups valid", () => {
+    const paper = papers[0];
+    const listenItem = paper.sections[0].slots[0].items[0].id;
+    const readItem = paper.sections[1].slots[0].items[0].id;
+    let run = firstRun(paper);
+    expect(isPaperFlagged(run, readItem)).toBe(false);
+    expect(paperFlaggedCount(paper, run, 1)).toBe(0);
+
+    run = togglePaperFlag(togglePaperFlag(run, listenItem), readItem);
+    expect(isPaperFlagged(run, listenItem)).toBe(true);
+    expect(isPaperFlagged(run, readItem)).toBe(true);
+    expect(paperFlaggedCount(paper, run, 0)).toBe(1);
+    expect(paperFlaggedCount(paper, run, 1)).toBe(1);
+    expect(
+      stateSchema.safeParse({ ...freshState(), paperRuns: [run] }).success,
+    ).toBe(true);
+
+    // Unflagging everything leaves no empty array behind on the saved object.
+    run = togglePaperFlag(togglePaperFlag(run, listenItem), readItem);
+    expect(run.flagged).toBeUndefined();
+    expect(paperFlaggedCount(paper, run, 0)).toBe(0);
+    expect(paperFlaggedCount(paper, run, 1)).toBe(0);
   });
 });

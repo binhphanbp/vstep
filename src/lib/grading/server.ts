@@ -3,6 +3,7 @@ import * as z from "zod/mini";
 import type { Generate, OnProgress } from "./generate";
 import { requirementsFor } from "./requirements";
 import { AUDIO_LIMITS } from "./audio-limits";
+import { MIN_PASSCODE_LENGTH } from "./config";
 import { gradeSpeaking, type SpeakingGrade } from "./speaking";
 import { gradeWriting, type WritingGrade } from "./writing";
 
@@ -42,9 +43,22 @@ const requestSchema = z.object({
 
 export type GradeEnv = { GEMINI_API_KEY?: string; GRADER_PASSCODE?: string };
 
-/** The feature is on only when both the key and the passcode are set. */
+/** The feature is on only when the key is set and the passcode is long enough. */
 export function isConfigured(env: GradeEnv) {
-  return Boolean(env.GEMINI_API_KEY && env.GRADER_PASSCODE);
+  return Boolean(
+    env.GEMINI_API_KEY &&
+    env.GRADER_PASSCODE &&
+    env.GRADER_PASSCODE.length >= MIN_PASSCODE_LENGTH,
+  );
+}
+
+/** A passcode is set but too short: the feature is off, and the owner can be told why. */
+export function passcodeTooShort(env: GradeEnv) {
+  return Boolean(
+    env.GEMINI_API_KEY &&
+    env.GRADER_PASSCODE &&
+    env.GRADER_PASSCODE.length < MIN_PASSCODE_LENGTH,
+  );
 }
 
 /** Compares without leaking how much of the passcode was right. */
@@ -107,6 +121,9 @@ export class GradeLimiter {
   }
 }
 
+/** Shared per-instance limiter across Writing and Speaking routes. */
+export const sharedGradeLimiter = new GradeLimiter();
+
 export type GradeDeps = {
   env: GradeEnv;
   generate: () => Generate;
@@ -153,96 +170,123 @@ type Slot = { release: () => void };
  * long is the first thing a proxy or a browser drops, and a learner looking at
  * a button cannot tell a long wait from a dead page.
  */
+async function readBodyBytes(
+  request: Request,
+  maxBytes: number,
+): Promise<Uint8Array | null> {
+  if (!request.body) return new Uint8Array(0);
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return merged;
+}
+
 async function finish(
   request: Request,
   deps: GradeDeps,
   slot: Slot,
   work: (onProgress: OnProgress, signal: AbortSignal) => Promise<unknown>,
 ): Promise<Response> {
-  /** What kind of failure, never what was being graded: the model's own status code, or the error's name. */
-  const failed = (error: unknown) => {
-    const status = (error as { status?: number }).status;
-    deps.log?.(`model-error:${status ?? (error as Error).name}`);
-    return status ? `Gemini trả về HTTP ${status}` : `${(error as Error).name}`;
-  };
   const controller = new AbortController();
-  const bindRequestAbort = (onAbort: () => void) => {
-    if (request.signal?.aborted) {
-      onAbort();
-      return () => {};
-    }
-    request.signal?.addEventListener("abort", onAbort, { once: true });
-    return () => request.signal?.removeEventListener("abort", onAbort);
-  };
-
-  if (!wantsStream(request)) {
-    const detach = bindRequestAbort(() => controller.abort());
-    try {
-      const grade = await work(() => {}, controller.signal);
-      return json({ grade });
-    } catch (error) {
-      controller.abort();
-      return json({ error: "model", detail: failed(error) }, 502);
-    } finally {
-      controller.abort();
-      detach();
-      slot.release();
-    }
-  }
-  const encoder = new TextEncoder();
   let timer: ReturnType<typeof setInterval> | undefined;
   let disconnected = false;
   const stop = () => {
     disconnected = true;
     clearInterval(timer);
-    timer = undefined;
-    controller.abort();
+    controller.abort(request.signal.reason);
   };
-  const detach = bindRequestAbort(stop);
+  if (request.signal.aborted) stop();
+  else request.signal.addEventListener("abort", stop, { once: true });
+  const cleanUp = () => {
+    clearInterval(timer);
+    controller.abort();
+    request.signal.removeEventListener("abort", stop);
+    slot.release();
+  };
+
+  /** What kind of failure, never what was being graded: the model's own status code, or the error's name. */
+  const failed = (error: unknown) => {
+    const status =
+      error && typeof error === "object"
+        ? (error as { status?: number }).status
+        : undefined;
+    const name = error instanceof Error && error.name ? error.name : "Error";
+    deps.log?.(`model-error:${status ?? name}`);
+    return status ? `Gemini trả về HTTP ${status}` : name;
+  };
+  if (!wantsStream(request)) {
+    try {
+      const grade = await work(() => {}, controller.signal);
+      return json({ grade });
+    } catch (error) {
+      return json({ error: "model", detail: failed(error) }, 502);
+    } finally {
+      cleanUp();
+    }
+  }
+  const encoder = new TextEncoder();
+  async function runStream(
+    streamController: ReadableStreamDefaultController<Uint8Array>,
+  ) {
+    const send = (event: object) => {
+      if (disconnected) return;
+      try {
+        streamController.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
+      } catch {
+        stop();
+      }
+    };
+    try {
+      send({ type: "progress", stage: "started" });
+      if (disconnected) return;
+      timer = setInterval(() => send({ type: "ping" }), HEARTBEAT_MS);
+      const grade = await work(
+        (progress) => send({ type: "progress", ...progress }),
+        controller.signal,
+      );
+      send({ type: "grade", grade });
+    } catch (error) {
+      if (!disconnected)
+        send({ type: "error", error: "model", detail: failed(error) });
+    } finally {
+      cleanUp();
+      try {
+        streamController.close();
+      } catch {
+        // The reader already closed the stream.
+      }
+    }
+  }
+  let running: Promise<void>;
   return new Response(
-    new ReadableStream({
-      async start(streamController) {
-        const send = (event: object) => {
-          if (disconnected) return;
-          try {
-            streamController.enqueue(
-              encoder.encode(`${JSON.stringify(event)}\n`),
-            );
-          } catch {
-            // The reader has gone away; cancel any remaining model work.
-            stop();
-          }
-        };
-        try {
-          if (disconnected) return;
-          send({ type: "progress", stage: "started" });
-          if (disconnected) return;
-          timer = setInterval(() => send({ type: "ping" }), HEARTBEAT_MS);
-          const grade = await work(
-            (progress) => send({ type: "progress", ...progress }),
-            controller.signal,
-          );
-          if (!disconnected) send({ type: "grade", grade });
-        } catch (error) {
-          controller.abort();
-          if (!disconnected) {
-            send({ type: "error", error: "model", detail: failed(error) });
-          }
-        } finally {
-          clearInterval(timer);
-          timer = undefined;
-          controller.abort();
-          detach();
-          slot.release();
-          try {
-            streamController.close();
-          } catch {
-            // Already closed by a reader that left.
-          }
-        }
+    new ReadableStream<Uint8Array>({
+      start(streamController) {
+        running = runStream(streamController);
+        return running;
       },
       cancel() {
         stop();
+        return running;
       },
     }),
     {
@@ -266,12 +310,9 @@ function guard(request: Request, deps: GradeDeps): Response | null {
     return json({ error: "rate", retryAfter: wait }, 429, {
       "retry-after": String(wait),
     });
-  if (
-    !passcodeMatches(
-      request.headers.get(PASSCODE_HEADER),
-      deps.env.GRADER_PASSCODE,
-    )
-  ) {
+  const given = request.headers.get(PASSCODE_HEADER);
+  if (!given) return json({ error: "passcode" }, 401);
+  if (!passcodeMatches(given, deps.env.GRADER_PASSCODE)) {
     deps.limiter.miss();
     return json({ error: "passcode" }, 401);
   }
@@ -287,9 +328,9 @@ export async function handleGradeWriting(
 
   const declared = Number(request.headers.get("content-length") ?? 0);
   if (declared > REQUEST_LIMITS.body) return json({ error: "too-large" }, 413);
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).length > REQUEST_LIMITS.body)
-    return json({ error: "too-large" }, 413);
+  const bytes = await readBodyBytes(request, REQUEST_LIMITS.body);
+  if (bytes === null) return json({ error: "too-large" }, 413);
+  const raw = new TextDecoder().decode(bytes);
   let parsed: z.infer<typeof requestSchema>;
   try {
     parsed = z.parse(requestSchema, JSON.parse(raw));
@@ -322,7 +363,10 @@ export async function handleGradeWriting(
 }
 
 export function handleStatus(env: GradeEnv) {
-  return json({ available: isConfigured(env) });
+  return json({
+    available: isConfigured(env),
+    ...(passcodeTooShort(env) ? { weakPasscode: true } : {}),
+  });
 }
 
 /* ---------------- Speaking ---------------- */
@@ -365,11 +409,19 @@ export async function handleGradeSpeaking(
   if (refused) return refused;
 
   const declared = Number(request.headers.get("content-length") ?? 0);
+  const maxEnvelope = AUDIO_LIMITS.bytes + 64 * 1024;
   if (declared > AUDIO_LIMITS.bytes + 16 * 1024)
     return json({ error: "too-large" }, 413);
+  const bodyBytes = await readBodyBytes(request, maxEnvelope);
+  if (bodyBytes === null) return json({ error: "too-large" }, 413);
   let form: FormData;
   try {
-    form = await request.formData();
+    const bounded = new Request(request.url, {
+      method: request.method,
+      headers: request.headers,
+      body: Buffer.from(bodyBytes),
+    });
+    form = await bounded.formData();
   } catch {
     return json({ error: "invalid" }, 400);
   }

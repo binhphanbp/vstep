@@ -49,7 +49,13 @@ export function MarkedLines({
                 tabIndex={0}
                 aria-pressed={on}
                 className={`hl-pick ${on ? "on" : ""}`}
-                onClick={() => onToggle(index)}
+                onClick={() => {
+                  if (
+                    (window.getSelection()?.toString().trim().length ?? 0) > 0
+                  )
+                    return;
+                  onToggle(index);
+                }}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();

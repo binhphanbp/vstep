@@ -830,3 +830,63 @@ test("a paper that will not load says so and opens once the connection is back",
   ).toBeVisible();
   await expect(page.locator("p.notice.error")).toHaveCount(0);
 });
+
+test("questions can be flagged for review in the exam room, kept across reloads, and warned before submitting", async ({
+  page,
+}) => {
+  const paper = JSON.parse(await readFile("public/papers/132.json", "utf8"));
+  const [first] = paper.sections[1].slots[0].items;
+  await page.goto("/papers/132");
+  await page.getByRole("radio", { name: /Chỉ Đọc/ }).check();
+  await page.getByRole("checkbox", { name: /đủ 60 phút/ }).check();
+  await page.getByRole("button", { name: "Chấp nhận và bắt đầu thi" }).click();
+  await expect(page.locator(".exam-where")).toContainText("Luyện riêng · Đọc");
+
+  const flagFirst = page.getByRole("button", {
+    name: "Đánh dấu xem lại câu 1",
+    exact: true,
+  });
+  await expect(flagFirst).toHaveAttribute("aria-pressed", "false");
+  await flagFirst.click();
+  await expect(flagFirst).toHaveAttribute("aria-pressed", "true");
+  await expect(flagFirst).toContainText("Đã đánh dấu");
+
+  const paletteFirst = page.getByRole("button", {
+    name: "Câu 1, đánh dấu xem lại",
+    exact: true,
+  });
+  await expect(paletteFirst).toHaveClass(/flagged/);
+
+  await page.locator(`input[name="${first.id}"]`).first().check();
+  await expect(
+    page.getByRole("button", {
+      name: "Câu 1, đã trả lời, đánh dấu xem lại",
+      exact: true,
+    }),
+  ).toHaveClass(/answered.*flagged|flagged.*answered/);
+
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Đánh dấu xem lại câu 1", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+
+  const axe = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(axe.violations).toEqual([]);
+
+  let dialogMessage = "";
+  page.once("dialog", (dialog) => {
+    dialogMessage = dialog.message();
+    void dialog.dismiss();
+  });
+  await page.getByRole("button", { name: "Nộp bài" }).click();
+  expect(dialogMessage).toContain("Có 1 câu đang đánh dấu xem lại.");
+
+  await page
+    .getByRole("button", { name: "Đánh dấu xem lại câu 1", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Câu 1, đã trả lời", exact: true }),
+  ).not.toHaveClass(/flagged/);
+});

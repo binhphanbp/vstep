@@ -12,17 +12,17 @@
     "test:e2e": "playwright test",
     "test:production": "npm run build && node scripts/test-production.mjs",
     "smoke:https": "node scripts/smoke-https.mjs",
-    "format": "prettier --write src tests *.ts *.mts *.json",
+    "format": "prettier --write src tests *.ts *.mts *.mjs *.json",
     "check": "npm run lint && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
     "@google/genai": "^2.28.0",
     "@supabase/supabase-js": "^2.116.0",
     "lucide-react": "^1.42.0",
-    "next": "16.4.0",
+    "next": "^16.4.6",
     "react": "19.2.8",
     "react-dom": "19.2.8",
-    "zod": "^4.5.4"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",
@@ -35,7 +35,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.4.0",
+    "eslint-config-next": "^16.4.6",
     "prettier": "^3.9.6",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",

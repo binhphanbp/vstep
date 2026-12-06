@@ -14,23 +14,20 @@ import type { Generate, GenerateRequest } from "./generate";
 
 const RETRY_STATUS = new Set([429, 500, 502, 503, 504]);
 const RETRY_WAITS_MS = [2000, 5000];
+// HIGH-thinking rubric calls on gemini-3.8-flash can take 90–140s under load;
+// keep per-call timeout safely below Vercel's 300s maxDuration.
+const CALL_TIMEOUT_MS = 210_000;
 
 type GoogleModule = typeof import("@google/genai");
 let loaded: Promise<GoogleModule> | undefined;
 
-function abortReason(signal: AbortSignal) {
-  return (
-    signal.reason ??
-    new DOMException("The operation was aborted.", "AbortError")
-  );
-}
-
-function wait(ms: number, signal?: AbortSignal): Promise<void> {
-  if (signal?.aborted) return Promise.reject(abortReason(signal));
+function abortAwareWait(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted)
+    return Promise.reject(signal.reason ?? new Error("Aborted"));
   return new Promise((resolve, reject) => {
     const onAbort = () => {
       clearTimeout(timer);
-      reject(abortReason(signal!));
+      reject(signal?.reason ?? new Error("Aborted"));
     };
     const timer = setTimeout(() => {
       signal?.removeEventListener("abort", onAbort);
@@ -65,33 +62,40 @@ export function geminiGenerate(apiKey = process.env.GEMINI_API_KEY): Generate {
     ];
     for (let attempt = 0; ; attempt++) {
       request.signal?.throwIfAborted();
+      const perCallSignal = AbortSignal.timeout(CALL_TIMEOUT_MS);
+      const abortSignal = request.signal
+        ? AbortSignal.any([request.signal, perCallSignal])
+        : perCallSignal;
       try {
         const response = await client.models.generateContent({
           model: request.model,
           contents,
           config: {
-            abortSignal: request.signal,
             systemInstruction: request.system,
             responseMimeType: "application/json",
             responseJsonSchema: request.jsonSchema,
+            abortSignal,
             thinkingConfig: {
               thinkingLevel: google.ThinkingLevel[request.thinking],
             },
           },
         });
-        request.signal?.throwIfAborted();
+        abortSignal.throwIfAborted();
         const text = response.text;
         if (!text) throw new Error("model trả về rỗng");
         return JSON.parse(text);
       } catch (error) {
-        if (request.signal?.aborted) request.signal.throwIfAborted();
-        const status = (error as { status?: number }).status;
+        request.signal?.throwIfAborted();
+        const status =
+          error && typeof error === "object"
+            ? (error as { status?: number }).status
+            : undefined;
         if (
           attempt < RETRY_WAITS_MS.length &&
           status !== undefined &&
           RETRY_STATUS.has(status)
         ) {
-          await wait(RETRY_WAITS_MS[attempt], request.signal);
+          await abortAwareWait(RETRY_WAITS_MS[attempt], request.signal);
           continue;
         }
         throw error;

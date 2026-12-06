@@ -26,6 +26,7 @@ import {
   objectiveInsights,
   insightAdvice,
   scoreAnswers,
+  searchFold,
   wordCount,
   type Attempt,
   type Confidence,
@@ -59,6 +60,13 @@ import { MarkablePassage } from "./marked-text";
 import { QuestionNotes } from "./note-box";
 import { SCRATCH_HINTS } from "./paper-work";
 import { HighlightNotes, ScratchPad, ScratchReview } from "./scratch-pad";
+const VI_SKILL_KEYWORDS: Record<Skill, string> = {
+  listening: "nghe",
+  reading: "doc",
+  writing: "viet",
+  speaking: "noi",
+};
+
 export function PracticeLibrary() {
   const params = useSearchParams();
   const initial = params.get("skill");
@@ -75,21 +83,26 @@ export function PracticeLibrary() {
   const { state } = useStudy();
   const met = new Set(state.attempts.map((attempt) => attempt.lessonId));
   const unseen = lessons.filter((lesson) => !met.has(lesson.id)).length;
-  const filtered = lessons.filter(
-    (l) =>
-      (skill === "all" || l.skill === skill) &&
-      (level === "all" || l.level === level) &&
-      (status === "all" ||
-        (status === "new" ? !met.has(l.id) : met.has(l.id))) &&
-      `${l.title} ${l.topic} ${l.subtitle}`
-        .toLocaleLowerCase("vi")
-        .includes(query.toLocaleLowerCase("vi")),
-  );
+  const queryWords = searchFold(query).split(" ").filter(Boolean);
+  const filtered = lessons.filter((l) => {
+    if (skill !== "all" && l.skill !== skill) return false;
+    if (level !== "all" && l.level !== level) return false;
+    if (status !== "all" && (status === "new" ? met.has(l.id) : !met.has(l.id)))
+      return false;
+    if (!queryWords.length) return true;
+    const baseText = searchFold(
+      `${l.title} ${l.topic} ${l.subtitle} ${l.part} ${skillNames[l.skill]} ${VI_SKILL_KEYWORDS[l.skill]}`,
+    );
+    const haystack = /\bcafe\b|\bcoffee\b/.test(baseText)
+      ? `${baseText} ca phe quan ca phe`
+      : baseText;
+    return queryWords.every((word) => haystack.includes(word));
+  });
   return (
     <div className="page">
       <div className="page-heading">
         <div>
-          <div className="eyebrow">
+          <div className="eyebrow" lang="en">
             <BookOpen size={15} />
             PRACTICE MAKES PROGRESS
           </div>
@@ -141,16 +154,12 @@ export function PracticeLibrary() {
             {label}
           </button>
         ))}
-        <label
-          className="field"
-          style={{ flexDirection: "row", alignItems: "center" }}
-        >
-          Mức bài
+        <label className="inline-select">
+          <span>Mức bài</span>
           <select
             value={level}
             onChange={(e) => setLevel(e.target.value)}
             aria-label="Mức bài"
-            style={{ minHeight: 35, padding: "4px 10px", width: 130 }}
           >
             <option value="all">B1 và B2</option>
             <option>B1</option>
@@ -177,7 +186,7 @@ export function PracticeLibrary() {
                 <div className="lesson-kicker">
                   {skillNames[l.skill]} · {l.part}
                 </div>
-                <h2>{l.title}</h2>
+                <h2 lang="en">{l.title}</h2>
                 <p>{l.subtitle}</p>
                 <div className="card-bottom">
                   <span>
@@ -203,6 +212,7 @@ export function PracticeLibrary() {
               setQuery("");
               setSkill("all");
               setLevel("all");
+              setStatus("all");
             }}
           >
             Xoá bộ lọc
@@ -252,7 +262,7 @@ export function QuestionCard({
   return (
     <fieldset className="question">
       <legend>
-        {index + 1}. {question.text}
+        {index + 1}. <span lang="en">{question.text}</span>
       </legend>
       {question.options.map((option, i) => (
         <label
@@ -268,7 +278,8 @@ export function QuestionCard({
             onChange={() => onChoose(i)}
           />
           <span>
-            <strong style={{ fontWeight: 500 }}>{"ABCD"[i]}.</strong> {option}
+            <strong style={{ fontWeight: 500 }}>{"ABCD"[i]}.</strong>{" "}
+            <span lang="en">{option}</span>
           </span>
         </label>
       ))}
@@ -598,7 +609,7 @@ export function PracticeSession({ lesson }: { lesson: Lesson }) {
           <div className="eyebrow">
             {skillNames[lesson.skill]} · {lesson.part} · {lesson.level}
           </div>
-          <h1>{lesson.title}</h1>
+          <h1 lang="en">{lesson.title}</h1>
           <p>{lesson.subtitle}</p>
           <p className="provenance">
             <BadgeCheck size={13} />
@@ -668,9 +679,15 @@ export function PracticeSession({ lesson }: { lesson: Lesson }) {
             </div>
             {upNext && (
               <p className="help-copy">
-                {upNext.next
-                  ? `${upNext.next.title} · ${upNext.next.minutes} phút. Hôm nay còn ${upNext.remaining} bài trong kế hoạch.`
-                  : `Kế hoạch hôm nay đã xong. Nghỉ một chút cũng là học.`}{" "}
+                {upNext.next ? (
+                  <>
+                    <span lang="en">{upNext.next.title}</span> ·{" "}
+                    {upNext.next.minutes} phút. Hôm nay còn {upNext.remaining}{" "}
+                    bài trong kế hoạch.
+                  </>
+                ) : (
+                  `Kế hoạch hôm nay đã xong. Nghỉ một chút cũng là học.`
+                )}{" "}
                 {!upNext.next && (
                   <Link className="text-link" href="/">
                     Về góc học hôm nay
@@ -750,7 +767,14 @@ export function PracticeSession({ lesson }: { lesson: Lesson }) {
       )}
       <div className="practice-layout">
         <div
-          className={`practice-side ${lesson.skill === "reading" ? "passage-side" : ""}`}
+          className={`practice-side ${
+            lesson.skill === "reading" ||
+            (lesson.skill === "listening" && Boolean(result))
+              ? "passage-side"
+              : lesson.skill === "listening"
+                ? "audio-side"
+                : ""
+          }`}
         >
           <div
             className="panel reading-panel"
@@ -758,7 +782,7 @@ export function PracticeSession({ lesson }: { lesson: Lesson }) {
             role="region"
             aria-label="Ngữ liệu và hướng dẫn bài học"
           >
-            <div className="panel-label">
+            <div className="panel-label" lang="en">
               {lesson.skill === "reading"
                 ? "READ THE PASSAGE"
                 : lesson.skill === "listening"
@@ -805,7 +829,7 @@ export function PracticeSession({ lesson }: { lesson: Lesson }) {
               <div style={{ marginTop: 24 }}>
                 <div className="section-title" style={{ marginBottom: 0 }}>
                   <Lightbulb size={18} />
-                  <h3>Một gợi ý nhỏ</h3>
+                  <h2 className="heading-small">Một gợi ý nhỏ</h2>
                 </div>
                 <ul className="tips-list">
                   {lesson.tips.map((t) => (

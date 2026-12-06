@@ -20,6 +20,7 @@ import {
 import { allLessons as lessons } from "@/lib/full-exam-content";
 import { SkillIcon } from "./icons";
 import { GradePanel } from "./grade-panel";
+import { useAvailable } from "./grade-parts";
 import { WritingTotal } from "./writing-total";
 import { ExamSpeakingGrade } from "./speaking-grade-panel";
 import { attemptGradeId } from "@/lib/grades";
@@ -34,9 +35,11 @@ import { SCRATCH_HINTS } from "./paper-work";
 import { HighlightNotes, ScratchPad, ScratchReview } from "./scratch-pad";
 export function ExamPage() {
   const { state, update } = useStudy();
+  const aiAvailable = useAvailable();
   const [now, setNow] = useState(() => Date.now());
   const [ready, setReady] = useState(false);
   const [mode, setMode] = useState<"mini" | "full" | "full2">("mini");
+  const [wrongOnly, setWrongOnly] = useState(false);
   const exam = state.exam;
   const examLessons = exam?.lessonSnapshots ?? lessons;
   const examStages = exam?.stagePlan ?? getExamStages(exam?.mode ?? mode);
@@ -78,14 +81,15 @@ export function ExamPage() {
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
   }, [update, deadline]);
+  const examInProgress = Boolean(exam && !exam.finished);
   useEffect(() => {
-    if (!exam || exam.finished) return;
+    if (!examInProgress) return;
     const leave = (e: BeforeUnloadEvent) => {
       e.preventDefault();
     };
     window.addEventListener("beforeunload", leave);
     return () => window.removeEventListener("beforeunload", leave);
-  }, [exam?.id, exam?.finished, exam]);
+  }, [examInProgress]);
   function start(time: number) {
     update((s) =>
       s.exam
@@ -168,7 +172,7 @@ export function ExamPage() {
       <div className="page">
         <div className="page-heading">
           <div>
-            <div className="eyebrow">
+            <div className="eyebrow" lang="en">
               <Timer size={15} />A QUIET PLACE TO CHALLENGE YOURSELF
             </div>
             <h1>Tập bình tĩnh, trước ngày thi thật.</h1>
@@ -263,21 +267,13 @@ export function ExamPage() {
                   : "Đây chưa phải một đề VSTEP đầy đủ. Bài thi chính thức dài hơn, có 35 câu Nghe, 40 câu Đọc, 2 bài Viết và 3 phần Nói."}{" "}
               Không quy đổi kết quả buổi này sang B1/B2/C1.
             </div>
-            <label
-              className="field"
-              style={{
-                flexDirection: "row",
-                alignItems: "flex-start",
-                gap: 10,
-              }}
-            >
+            <label className="paper-agree">
               <input
                 type="checkbox"
                 checked={ready}
                 onChange={(e) => setReady(e.target.checked)}
-                style={{ width: 18, minHeight: 18, marginTop: 4 }}
               />
-              <span style={{ fontSize: 13, fontWeight: 400 }}>
+              <span>
                 Mình có thời gian, đã kiểm tra âm thanh và hiểu đồng hồ vẫn chạy
                 khi rời trang hoặc tải lại.
               </span>
@@ -285,7 +281,6 @@ export function ExamPage() {
             <button
               type="button"
               className="button primary"
-              style={{ marginTop: 22 }}
               disabled={!ready}
               // The interval clock is throttled in a hidden tab, so the
               // deadline is anchored to the real time of the tap.
@@ -295,7 +290,7 @@ export function ExamPage() {
               <ArrowRight size={16} />
             </button>
           </section>
-          <aside className="stack">
+          <aside className="stack" aria-label="Chuẩn bị và gợi ý">
             <section className="panel">
               <h2>
                 <Headphones
@@ -350,8 +345,26 @@ export function ExamPage() {
           : [];
       });
     const objective = result.filter((a) => a.total > 0);
-    const correct = objective.reduce((s, a) => s + a.correct, 0);
-    const total = objective.reduce((s, a) => s + a.total, 0);
+    const listeningObjective = objective.filter((a) => a.skill === "listening");
+    const readingObjective = objective.filter((a) => a.skill === "reading");
+    const lCorrect = listeningObjective.reduce((s, a) => s + a.correct, 0);
+    const lTotal = listeningObjective.reduce((s, a) => s + a.total, 0);
+    const rCorrect = readingObjective.reduce((s, a) => s + a.correct, 0);
+    const rTotal = readingObjective.reduce((s, a) => s + a.total, 0);
+    const reviewLessons = examStages
+      .slice(0, 2)
+      .flatMap((s) => s.lessonIds)
+      .map((id) => examLessons.find((l) => l.id === id)!);
+    const totalQuestions = reviewLessons.reduce(
+      (sum, lesson) => sum + lesson.questions.length,
+      0,
+    );
+    const missedTotal = reviewLessons.reduce(
+      (sum, lesson) =>
+        sum +
+        lesson.questions.filter((q) => exam.answers[q.id] !== q.answer).length,
+      0,
+    );
     return (
       <div className="page">
         <div className="result-banner">
@@ -363,11 +376,26 @@ export function ExamPage() {
         </div>
         <div className="stat-grid">
           <div className="stat-card">
-            <span>Nghe & Đọc</span>
+            <span>Nghe</span>
             <strong>
-              {correct}/{total}
+              {lCorrect}/{lTotal}
             </strong>
-            <small>Câu đúng · không phải điểm VSTEP</small>
+            <small>
+              {lTotal > 0
+                ? "Câu đúng · không phải điểm VSTEP"
+                : "Chưa nộp câu nào"}
+            </small>
+          </div>
+          <div className="stat-card">
+            <span>Đọc</span>
+            <strong>
+              {rCorrect}/{rTotal}
+            </strong>
+            <small>
+              {rTotal > 0
+                ? "Câu đúng · không phải điểm VSTEP"
+                : "Chưa nộp câu nào"}
+            </small>
           </div>
           <div className="stat-card">
             <span>Bài viết</span>
@@ -377,7 +405,9 @@ export function ExamPage() {
             </strong>
             <small>
               {exam.writing || exam.writingTask2
-                ? "Đã lưu · có thể chấm bằng AI bên dưới"
+                ? aiAvailable
+                  ? "Đã lưu · có thể chấm bằng AI bên dưới"
+                  : "Đã lưu trong lịch sử"
                 : "Chưa có bài làm"}
             </small>
           </div>
@@ -403,8 +433,10 @@ export function ExamPage() {
         </div>
         <p className="help-copy">
           Kết quả lượt cũ vẫn nằm trong lịch sử. Bài Nói được lưu trên thiết bị
-          nếu bạn đã ghi âm; muốn có điểm ước lượng thì dùng khung chấm bên
-          dưới.
+          nếu bạn đã ghi âm
+          {aiAvailable
+            ? "; muốn có điểm ước lượng thì dùng khung chấm bên dưới."
+            : "."}
         </p>
         <section className="panel" style={{ marginTop: 25 }}>
           <h2>Nghe lại phần Nói</h2>
@@ -444,90 +476,135 @@ export function ExamPage() {
             </div>
           </details>
         )}
-        {writingGrades.map(({ attempt, lesson, task }) => (
-          <div key={attempt.id} style={{ marginTop: 18 }}>
-            <h2>Chấm bài {task === 2 ? "essay" : "email"} bằng AI</h2>
-            <GradePanel
-              id={attemptGradeId(attempt.id)}
-              task={task}
-              slotId={lesson.id}
-              prompt={lesson.text}
-              text={attempt.text ?? ""}
-              samples={lesson.sample ? [lesson.sample] : undefined}
-            />
-          </div>
-        ))}
+        {writingGrades.map(({ attempt, lesson, task }) => {
+          const gradeId = attemptGradeId(attempt.id);
+          const hasStoredGrade = Boolean(
+            (state.grades as Record<string, unknown> | undefined)?.[gradeId],
+          );
+          return (
+            <div key={attempt.id} style={{ marginTop: 18 }}>
+              {(aiAvailable === true || hasStoredGrade) && (
+                <h2>Chấm bài {task === 2 ? "essay" : "email"} bằng AI</h2>
+              )}
+              <GradePanel
+                id={gradeId}
+                task={task}
+                slotId={lesson.id}
+                prompt={lesson.text}
+                text={attempt.text ?? ""}
+                samples={lesson.sample ? [lesson.sample] : undefined}
+              />
+            </div>
+          );
+        })}
         {writingGrades.length === 2 && (
           <WritingTotal
             task1Id={attemptGradeId(writingGrades[0].attempt.id)}
             task2Id={attemptGradeId(writingGrades[1].attempt.id)}
           />
         )}
-        {examStages
-          .slice(0, 2)
-          .flatMap((s) => s.lessonIds)
-          .map((id) => {
-            const lesson = examLessons.find((l) => l.id === id)!;
-            return (
-              <details key={id}>
-                <summary>{lesson.title} · Xem đáp án và giải thích</summary>
-                <section
-                  className="exam-transcript"
-                  aria-label={
-                    lesson.skill === "listening"
-                      ? "Bản chép lời"
-                      : "Ngữ liệu bài đọc"
+        <div
+          className="filters"
+          style={{ marginTop: 22 }}
+          role="group"
+          aria-label="Lọc câu xem lại"
+        >
+          <button
+            type="button"
+            className={`filter ${!wrongOnly ? "active" : ""}`}
+            aria-pressed={!wrongOnly}
+            onClick={() => setWrongOnly(false)}
+          >
+            Tất cả câu ({totalQuestions})
+          </button>
+          <button
+            type="button"
+            className={`filter ${wrongOnly ? "active" : ""}`}
+            aria-pressed={wrongOnly}
+            onClick={() => setWrongOnly(true)}
+          >
+            Chỉ câu sai và bỏ trống ({missedTotal})
+          </button>
+        </div>
+        {reviewLessons.map((lesson) => {
+          const lessonCorrect = lesson.questions.filter(
+            (q) => exam.answers[q.id] === q.answer,
+          ).length;
+          const shownQuestions = wrongOnly
+            ? lesson.questions.filter((q) => exam.answers[q.id] !== q.answer)
+            : lesson.questions;
+          if (wrongOnly && shownQuestions.length === 0) return null;
+          return (
+            <details key={lesson.id}>
+              <summary>
+                <span className="exam-review-summary">
+                  <span>
+                    <span lang="en">{lesson.title}</span> · Xem đáp án và giải
+                    thích
+                  </span>
+                  <span className="pill">
+                    {lessonCorrect}/{lesson.questions.length} đúng
+                  </span>
+                </span>
+              </summary>
+              <section
+                className="exam-transcript"
+                role="group"
+                aria-label={`${
+                  lesson.skill === "listening"
+                    ? "Bản chép lời"
+                    : "Ngữ liệu bài đọc"
+                }: ${lesson.title}`}
+              >
+                <h3>
+                  {lesson.skill === "listening"
+                    ? "Bản chép lời để đối chiếu sau khi nộp"
+                    : "Bài đọc để đối chiếu sau khi nộp"}
+                </h3>
+                <MarkablePassage
+                  text={lesson.text}
+                  className="passage"
+                  marks={exam.marks?.[lesson.id]}
+                  onToggle={(sentence) =>
+                    applyChange(update, (s) =>
+                      toggleExamMark(
+                        s,
+                        exam.id,
+                        lesson.id,
+                        lesson.text,
+                        sentence,
+                      ),
+                    )?.error
                   }
-                >
-                  <h3>
-                    {lesson.skill === "listening"
-                      ? "Bản chép lời để đối chiếu sau khi nộp"
-                      : "Bài đọc để đối chiếu sau khi nộp"}
-                  </h3>
-                  <MarkablePassage
-                    text={lesson.text}
-                    className="passage"
-                    marks={exam.marks?.[lesson.id]}
-                    onToggle={(sentence) =>
-                      applyChange(update, (s) =>
-                        toggleExamMark(
-                          s,
-                          exam.id,
-                          lesson.id,
-                          lesson.text,
-                          sentence,
-                        ),
-                      )?.error
-                    }
-                  />
-                  <HighlightNotes
-                    text={lesson.text}
-                    marks={exam.marks?.[lesson.id]}
-                    place={lessonWholePlace(lesson)}
-                  />
-                </section>
-                <ScratchReview
-                  text={exam.scratch?.[lesson.id]}
+                />
+                <HighlightNotes
+                  text={lesson.text}
+                  marks={exam.marks?.[lesson.id]}
                   place={lessonWholePlace(lesson)}
                 />
-                {lesson.questions.map((q, i) => (
-                  <QuestionCard
-                    key={q.id}
-                    question={q}
-                    index={i}
-                    chosen={exam.answers[q.id]}
-                    submitted
-                    skill={lesson.skill}
-                    step={nextStep(state, q, lesson.id)}
-                    notes={
-                      <QuestionNotes place={lessonQuestionPlace(lesson, q)} />
-                    }
-                    onChoose={() => {}}
-                  />
-                ))}
-              </details>
-            );
-          })}
+              </section>
+              <ScratchReview
+                text={exam.scratch?.[lesson.id]}
+                place={lessonWholePlace(lesson)}
+              />
+              {shownQuestions.map((q) => (
+                <QuestionCard
+                  key={q.id}
+                  question={q}
+                  index={lesson.questions.indexOf(q)}
+                  chosen={exam.answers[q.id]}
+                  submitted
+                  skill={lesson.skill}
+                  step={nextStep(state, q, lesson.id)}
+                  notes={
+                    <QuestionNotes place={lessonQuestionPlace(lesson, q)} />
+                  }
+                  onChoose={() => {}}
+                />
+              ))}
+            </details>
+          );
+        })}
       </div>
     );
   }
@@ -600,10 +677,18 @@ export function ExamPage() {
           style={{ marginBottom: 30 }}
         >
           <div
-            className={`practice-side ${lesson.skill === "reading" ? "passage-side" : ""}`}
+            className={`practice-side ${
+              lesson.skill === "reading"
+                ? "passage-side"
+                : lesson.skill === "listening"
+                  ? "audio-side"
+                  : ""
+            }`}
           >
             <section className="panel reading-panel">
-              <div className="panel-label">{lesson.title}</div>
+              <div className="panel-label" lang="en">
+                {lesson.title}
+              </div>
               {lesson.skill === "listening" ? (
                 <AudioPlayer text={lesson.text} allowSpeed={false} />
               ) : (
@@ -670,6 +755,7 @@ export function ExamPage() {
                 <textarea
                   className="writing-area"
                   aria-label="Bài viết trong phòng thi"
+                  lang="en"
                   placeholder={
                     isTask2(lesson.id)
                       ? "Write your essay here…"
@@ -743,7 +829,7 @@ export function ExamPage() {
                             recordingId: full
                               ? `exam-${exam.id}-${lesson.id}`
                               : `exam-${exam.id}`,
-                            seconds: duration,
+                            seconds: Math.min(18000, duration),
                           }),
                     );
                   }}

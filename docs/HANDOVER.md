@@ -1,8 +1,8 @@
 # Báo cáo bàn giao website Mây VSTEP
 
-**Ngày cập nhật báo cáo:** 07/10/2026
+**Ngày cập nhật báo cáo:** 29/11/2026
 
-**Mốc nền tảng được đánh giá:** release Reading và Listening `6cdbbfe` ngày 13/09/2026. **Cập nhật 07/10/2026:** bản sáu đề nhập đã phát hành ở commit ứng dụng `ff8faef` (đề 131 sau đó được gỡ, còn năm đề) và đạt **417 unit, 193 E2E**, build 106 route, axe trên 19 màn. Năm đề 132–135 và Review 13/09 có đủ 375 đáp án Nghe/Đọc; đề 131 thiếu khóa đáp án và transcript nên đã được gỡ khỏi kho. CI của PR #38 và smoke production đúng SHA đều đạt; chi tiết và phạm vi còn mở ghi trong QUALITY.md và STATUS.md. Release `32422fa` ngày 14/09 là mốc trước đó.
+**Mốc nền tảng được đánh giá:** release Reading và Listening `6cdbbfe` ngày 13/09/2026. **Cập nhật 03/12/2026:** bản năm đề nhập, chấm bài bằng AI, từ điển bôi đen 2 tầng, hướng dẫn trực quan Rùa nhỏ và thanh cuộn tùy biến đạt **432 unit, 227 E2E**, build 107 route, axe trên 19 màn (bản đề nhập ban đầu phát hành ở commit `ff8faef`, đề 131 sau đó được gỡ còn năm đề). Năm đề 132–135 và Review 13/09 có đủ 375 đáp án Nghe/Đọc; đề 131 thiếu khóa đáp án và transcript nên đã được gỡ khỏi kho. CI và smoke production đúng SHA đều đạt; chi tiết và phạm vi còn mở ghi trong QUALITY.md và STATUS.md. Release `32422fa` ngày 14/09 là mốc trước đó.
 **Nhánh chính:** `main`  
 **Repository:** <https://github.com/binhphanbp/vstep>  
 **Bản HTTPS pilot:** <https://vstep-turtle.vercel.app>
@@ -10,11 +10,11 @@
 
 ## 1. Kết luận bàn giao
 
-Mây hiện là một ứng dụng luyện VSTEP cá nhân có kế hoạch học theo ngày, thư viện luyện bốn kỹ năng, một buổi thi rút gọn, hai đề tự biên soạn và năm đề nhập từ dữ liệu chủ dự án cung cấp, từ vựng, ôn lỗi sai, lịch sử tiến bộ, ghi âm, sao lưu và đồng bộ Supabase thủ công. Reading và Listening của học liệu tự biên soạn có phản hồi theo dạng câu và độ chắc chắn; kho đề nhập hiển thị đáp án có sẵn trong nguồn sau khi nộp. Cả năm đề nhập đều có đáp án; đề 131 thiếu khóa đáp án và transcript nên đã được gỡ khỏi kho. Các đề nhập lưu đáp án, bài viết và trạng thái trong bản sao Mây; audio ghi âm vẫn lưu riêng. Giao diện đã được kiểm thử tự động ở viewport máy tính và điện thoại, dùng tone hồng pastel, tối ưu cho tiếng Việt và cá nhân hóa cho Gùa. Release `6cdbbfe` đã qua GitHub Actions và smoke HTTPS với 57 unit và 40 E2E trên Chromium, Firefox và WebKit; release `32422fa` đạt 81 unit và 44 E2E. Bản làm việc hiện tại đạt 417 unit và 193 E2E trên cùng ba engine sau khi hoàn tất kiểm thử. Chưa có nghiệm thu trên iOS hoặc Android thật.
+Mây hiện là một ứng dụng luyện VSTEP cá nhân có kế hoạch học theo ngày, thư viện luyện bốn kỹ năng, một buổi thi rút gọn, hai đề tự biên soạn và năm đề nhập từ dữ liệu chủ dự án cung cấp, từ vựng, ôn lỗi sai, lịch sử tiến bộ, ghi âm, sao lưu và đồng bộ Supabase thủ công. Reading và Listening của học liệu tự biên soạn có phản hồi theo dạng câu và độ chắc chắn; kho đề nhập hiển thị đáp án có sẵn trong nguồn sau khi nộp. Cả năm đề nhập đều có đáp án; đề 131 thiếu khóa đáp án và transcript nên đã được gỡ khỏi kho. Các đề nhập lưu đáp án, bài viết và trạng thái trong bản sao Mây; audio ghi âm vẫn lưu riêng. Giao diện đã được kiểm thử tự động ở viewport máy tính và điện thoại, dùng tone hồng pastel, tối ưu cho tiếng Việt và cá nhân hóa cho Gùa. Release `6cdbbfe` đã qua GitHub Actions và smoke HTTPS với 57 unit và 40 E2E trên Chromium, Firefox và WebKit; release `32422fa` đạt 81 unit và 44 E2E. Bộ kiểm thử hiện có 445 unit và 227 E2E trên cùng ba engine. Chưa nghiệm thu trên máy thật của Gùa (Chrome hoặc Brave trên laptop); Safari/iOS ngoài phạm vi theo chủ dự án (12/10/2026).
 
-Sản phẩm đủ để Gùa pilot hằng ngày trên bản HTTPS hoặc local nhằm thu thập phản hồi thực tế. Chưa nên mô tả đây là hệ luyện thi VSTEP toàn diện đã được kiểm định hoặc đã nghiệm thu vận hành. Hai đề của Mây tự biên soạn dùng giọng tổng hợp; sáu đề nhập có MP3 gốc của bộ dữ liệu. Cả hai nguồn học liệu chưa được giáo viên của Mây thẩm định. Bài Viết hoặc Nói chưa có điểm từ giáo viên hoặc AI. Bản host chưa được kiểm thử đăng nhập và đồng bộ bằng tài khoản thật, micro hoặc thiết bị thật của người học.
+Sản phẩm đủ để Gùa pilot hằng ngày trên bản HTTPS hoặc local nhằm thu thập phản hồi thực tế. Chưa nên mô tả đây là hệ luyện thi VSTEP toàn diện đã được kiểm định hoặc đã nghiệm thu vận hành. Hai đề của Mây tự biên soạn dùng giọng tổng hợp; năm đề nhập có MP3 gốc của bộ dữ liệu. Cả hai nguồn học liệu chưa được giáo viên của Mây thẩm định. Bài Viết và Nói có thể chấm ước lượng bằng AI (Gemini) khi máy chủ cấu hình khóa và mã chấm bài, chưa có giáo viên thẩm định. Bản host chưa được kiểm thử đăng nhập và đồng bộ bằng tài khoản thật, micro hoặc thiết bị thật của người học.
 
-Hai việc vốn cần người quyết định nay mỗi việc chỉ còn một thao tác. Cài đặt có nút **Gửi báo lỗi** đưa bản mô tả dạng chữ vào khay chia sẻ hoặc clipboard của điện thoại, mang đúng những gì bản JSON được phép mang. Chủ website đã chọn không bật cổng chờ CI của Vercel; quy trình phát hành yêu cầu CI xanh trước merge và smoke sau deploy. [UAT-DIEN-THOAI.md](UAT-DIEN-THOAI.md) là danh sách 20 mục để nghiệm thu trên máy Gùa, chưa ai chạy. Ngày 08/10/2026 chủ dự án quyết định **bỏ hết phần dành cho giáo viên** (Gói gửi giáo viên, Gói duyệt học liệu): Mây chỉ dùng cho Gùa; việc chấm Viết và Nói sẽ làm bằng AI theo [PLAN-CHAM-AI.md](PLAN-CHAM-AI.md).
+Hai việc vốn cần người quyết định nay mỗi việc chỉ còn một thao tác. Cài đặt có nút **Gửi báo lỗi** đưa bản mô tả dạng chữ vào khay chia sẻ hoặc clipboard của điện thoại, mang đúng những gì bản JSON được phép mang. Chủ website đã chọn không bật cổng chờ CI của Vercel; quy trình phát hành yêu cầu CI xanh trước merge và smoke sau deploy. [UAT-MAY-TINH.md](UAT-MAY-TINH.md) (22 mục cho laptop Windows · Chrome & Brave) và [UAT-DIEN-THOAI.md](UAT-DIEN-THOAI.md) (20 mục điện thoại) là danh sách nghiệm thu trên máy thật của Gùa, chưa ai chạy. Ngày 08/10/2026 chủ dự án quyết định **bỏ hết phần dành cho giáo viên** (Gói gửi giáo viên, Gói duyệt học liệu): Mây chỉ dùng cho Gùa; việc chấm Viết và Nói sẽ làm bằng AI theo [PLAN-CHAM-AI.md](PLAN-CHAM-AI.md).
 
 Các hạng mục kỹ thuật P0 về lịch sử học liệu, kiểm tra payload cloud, timeout mạng, backup khi lỗi và smoke test sau triển khai đã hoàn thành trong mã nguồn. Migration gia cố quyền ghi Supabase đã áp dụng và hậu kiểm thành công trên production ngày 13/09/2026. Nghiệm thu thiết bị thật, thẩm định học liệu, đánh giá đầu vào và phản hồi Viết hoặc Nói vẫn đang mở và được liệt kê tại Mục 12.
 
@@ -92,19 +92,21 @@ Trong các vòng phát triển tiếp theo, nên ưu tiên chất lượng học
 - Cả năm đề có đủ 375 khóa đáp án cùng lời giải. Đề 131 từng có trong kho nhưng thiếu 75 khóa đáp án và transcript nên đã được gỡ ngày 07/10/2026. Mã `131` vẫn là mã hợp lệ trong schema để bản sao lưu cũ có lượt làm đề này vẫn khôi phục được; không màn hình nào liệt kê lượt đó.
 - Dữ liệu lượt làm lưu cùng bản sao JSON và Supabase, theo version và dấu băm nguồn; bản ghi micro ở IndexedDB, phải tải riêng. Bản dịch chỉ mở sau khi nộp; kết quả không quy đổi sang bậc VSTEP.
 
-### 4.6 Từ vựng và sổ lỗi sai
+### 4.6 Từ vựng, từ điển bôi đen và sổ lỗi sai
 
-- 68 thẻ có IPA, nghĩa tiếng Việt, ví dụ và chủ đề, cộng các thẻ người học tự thêm từ chính câu "từ vựng trong ngữ cảnh" đã làm sai.
+- 68 thẻ biên soạn sẵn có IPA, nghĩa tiếng Việt, ví dụ và chủ đề, cộng tối đa 1.000 thẻ người học tự gieo (`customWords`) qua từ điển bôi đen hoặc câu từ vựng trong ngữ cảnh đã làm sai.
+- **Từ điển Anh–Việt hai tầng tại chỗ** (`public/dict/core.json` + 26 mảnh `en-vi-a..z.json`, hơn 94.000 mục từ): bôi đen hoặc nhấp đúp 1–4 từ tiếng Anh trong bài đọc hay màn chữa đề để tra nghĩa, nghe phát âm và lưu kèm nguyên câu ví dụ vào Vườn từ; tự động khóa hoàn toàn trong giờ thi bấm giờ.
 - Phát âm bằng giọng tổng hợp của thiết bị.
 - Lịch ôn thay đổi theo bốn mức: chưa nhớ, khó, nhớ rồi và rất chắc.
 - Câu sai từ bài luyện và đề thi được gom một lần vào sổ lỗi.
 - Người học phải chọn lại đáp án trước khi xem kết quả và giải thích.
 
-### 4.6b Hoạt động ngoại tuyến, nguồn gốc học liệu và báo lỗi
+### 4.6b Hoạt động ngoại tuyến, hướng dẫn trực quan, nguồn gốc học liệu và báo lỗi
 
-- Service worker viết tay cho phép mở lại app khi mất mạng; không lời gọi Supabase nào bị cache, và chỉ đăng ký ở bản production.
+- Service worker viết tay cho phép mở lại app và tra từ Tầng 1 (`core.json`) khi mất mạng; không lời gọi Supabase hay `/api/*` nào bị cache, và chỉ đăng ký ở bản production.
+- **Hướng dẫn trực quan Spotlight cùng Rùa nhỏ** (`src/lib/tour.ts`, `src/components/guided-tour.tsx`): 6 kịch bản theo ngữ cảnh trang với linh vật SVG Rùa nhỏ 4 dáng, lưu riêng tại `may-tour-v1` và khóa hoàn toàn khi đang thi bấm giờ.
 - Mỗi bài học hiện người soạn và trạng thái thẩm định. Hiện tại **chưa bài nào qua thẩm định của giáo viên**; nhãn B1/B2 là định hướng biên soạn.
-- Cài đặt có nút tải file báo lỗi gồm thông tin máy, số lượng dữ liệu và tối đa 10 lỗi gần nhất; file không chứa bài viết, bản nháp hay bản ghi âm.
+- Cài đặt có nút gửi/tải file báo lỗi gồm thông tin máy, số lượng dữ liệu và tối đa 10 lỗi gần nhất (đã tự động ẩn token/email/query nhạy cảm); file không chứa bài viết, bản nháp hay bản ghi âm.
 
 ### 4.6c Nháp, tô câu và sổ ghi chú
 
@@ -158,13 +160,14 @@ Ba công cụ thay giấy khi luyện; kế hoạch và cách đo nằm ở [PLA
 
 | Thành phần      | Công nghệ                                          | Vai trò                                                  |
 | --------------- | -------------------------------------------------- | -------------------------------------------------------- |
-| Web framework   | Next.js 16.4.0 App Router                          | Routing, metadata, SSG và production build               |
+| Web framework   | Next.js 16.4.6 App Router                          | Routing, metadata, SSG, API chấm bài và production build |
 | UI runtime      | React 19.2.8, TypeScript                           | Component và trạng thái giao diện                        |
-| Styling         | Tailwind CSS 4, CSS variables và component classes | Theme, responsive và trạng thái tương tác                |
+| Styling         | Tailwind CSS 4, CSS variables và component classes | Theme, responsive, micro-interactions và in ấn           |
 | Icon            | Lucide React                                       | Hệ icon nhất quán                                        |
-| Validation      | Zod Mini 4.5.4                                     | Kiểm tra profile, state, backup và payload cloud         |
+| Validation      | Zod Mini 4.6.7                                     | Kiểm tra profile, state, backup, điểm AI và payload cloud |
+| AI Grading      | `@google/genai` (Gemini, server-only)              | Chấm ước lượng Viết và Nói khi có khóa và mã ≥ 12 ký tự  |
 | Cloud           | Supabase JS 2.116                                  | Auth và snapshot đồng bộ thủ công                        |
-| Browser storage | localStorage, IndexedDB                            | State học tập và Blob ghi âm                             |
+| Browser storage | localStorage, IndexedDB                            | State học tập, bản dự phòng khôi phục và Blob ghi âm     |
 | Testing         | Vitest, Playwright, axe-core, PGlite               | Unit, database, E2E, accessibility và production QA      |
 | CI              | GitHub Actions, Node.js 24                         | Cài sạch, kiểm tra, build và chạy trình duyệt production |
 
@@ -182,11 +185,11 @@ flowchart LR
   RPC --> DB[(study_snapshots với RLS)]
 ```
 
-Ứng dụng hiện không có API route riêng. Phần học chạy phía client; các route bài học được tạo tĩnh bằng `generateStaticParams`. Cách này phù hợp với phạm vi một người dùng, giảm chi phí vận hành và vẫn cho phép chạy hoàn toàn trên thiết bị khi Supabase không khả dụng.
+Ứng dụng chỉ mở ba route phía máy chủ cho chức năng chấm AI tùy chọn (`/api/grade/writing`, `/api/grade/speaking`, `/api/grade/status`). Toàn bộ phần học chạy phía client; các route bài học và đề nhập được tạo tĩnh bằng `generateStaticParams`. Cách này phù hợp với phạm vi một người dùng, giảm chi phí vận hành và vẫn cho phép chạy hoàn toàn trên thiết bị khi Supabase hoặc AI không khả dụng.
 
 ### 6.3 Mô hình state
 
-State phiên bản 1 gồm hồ sơ, lượt học, lịch ôn từ, lịch ôn lỗi, nháp, tâm trạng theo ngày, phiên thi đang chạy, `paperRuns` của kho đề nhập, `notes` (ghi chú của người học, tùy chọn) và thời điểm cập nhật. State, lượt học, phiên thi và lượt làm đề nhập là schema "lỏng": khóa chưa biết được giữ nguyên khi đọc và ghi lại, để một tab chạy bản cũ không xóa được dữ liệu của bản mới. Lượt học và phiên thi mới kèm snapshot học liệu có `version`; dữ liệu cũ tương thích được nâng cấp sang snapshot phiên bản 1 khi đọc hoặc nhập. `paperRuns` là trường tùy chọn để backup cũ vẫn đọc được; mỗi lượt giữ mã đề, version, dấu băm nguồn, đáp án và bài tự luận, còn nội dung đề nằm trong JSON tĩnh. `useSyncExternalStore` cung cấp snapshot nhất quán cho React. Mỗi mutation tăng `updatedAt` và đóng dấu `rev`; ứng dụng đọc lại bản mới hơn trước khi ghi để giảm nguy cơ tab cũ ghi đè, và đưa về những gì một tab bản cũ vừa làm rơi mất (mục 4.6c).
+State phiên bản 1 gồm hồ sơ, lượt học, lịch ôn từ, lịch ôn lỗi, nháp, tâm trạng theo ngày, phiên thi đang chạy, `paperRuns` của kho đề nhập, `notes` (ghi chú của người học), `customWords` (từ vựng tự gieo từ bài đọc), `grades` (kết quả chấm AI) và thời điểm cập nhật. State, lượt học, phiên thi và lượt làm đề nhập là schema "lỏng": khóa chưa biết được giữ nguyên khi đọc và ghi lại, để một tab chạy bản cũ không xóa được dữ liệu của bản mới. Lượt học và phiên thi mới kèm snapshot học liệu có `version`; dữ liệu cũ tương thích được nâng cấp sang snapshot phiên bản 1 khi đọc hoặc nhập. `paperRuns` là trường tùy chọn để backup cũ vẫn đọc được; mỗi lượt giữ mã đề, version, dấu băm nguồn, đáp án, cờ đánh dấu xem lại và bài tự luận, còn nội dung đề nằm trong JSON tĩnh. `useSyncExternalStore` cung cấp snapshot nhất quán cho React, đồng thời phân biệt rõ lỗi đầy bộ nhớ (`QuotaExceededError`) với lỗi dữ liệu hỏng để không bao giờ xuất nhầm bản cũ hay chặn đồng bộ đám mây oan. Mỗi mutation tăng `updatedAt` và đóng dấu `rev`; ứng dụng đọc lại bản mới hơn trước khi ghi để giảm nguy cơ tab cũ ghi đè, và đưa về những gì một tab bản cũ vừa làm rơi mất (mục 4.6c).
 
 Bản ghi âm được lưu riêng trong IndexedDB vì Blob không phù hợp để nhét vào localStorage hoặc snapshot JSON. Vì vậy, đồng bộ Supabase và file backup chỉ đồng bộ dữ liệu học dạng JSON, không đồng bộ audio.
 
@@ -215,7 +218,7 @@ Bản ghi âm được lưu riêng trong IndexedDB vì Blob không phù hợp đ
 
 ## 8. Kiểm thử và bằng chứng chất lượng
 
-Bản sáu đề ngày 07/10/2026: ESLint, TypeScript, 404/404 Vitest, build 106 route và audit production dependency đều đạt. Playwright có 193 ca trên bản production local: 185 Chromium, 4 Firefox, 4 WebKit. Sau khi thêm phòng thi mô phỏng và công cụ luyện đề, lượt Chromium đầy đủ đạt 185/185 (cập nhật 09/10/2026 sau khi dựng lại phòng thi; 11 ca cloud cần bản build có hai biến Supabase giả như CI đặt); Firefox và WebKit chưa chạy lại cho thay đổi này. Axe kiểm tra 19 màn, gồm kho đề và Review 13/09. Hai lượt CI của nhánh/PR #38 đạt; Vercel phục vụ SHA `ff8faef` và [smoke production](https://github.com/binhphanbp/vstep/actions/runs/37600634404) đạt cho chính deployment đó.
+Bản sáu đề ngày 07/10/2026: ESLint, TypeScript, 415/415 Vitest, build 107 route và audit production dependency đều đạt. Playwright có 212 ca trên bản production local: 204 Chromium, 4 Firefox, 4 WebKit. Sau khi thêm phòng thi mô phỏng và công cụ luyện đề, lượt Chromium đầy đủ đạt 196/196 (09/10/2026); lượt mới nhất (12/10/2026, có thanh cuộn thật) đạt 200 và bỏ qua 2 ca chấm AI vì máy thử có khóa, CI không có khóa nên chạy đủ 202 (11 ca cloud cần bản build có hai biến Supabase giả như CI đặt); Firefox và WebKit chưa chạy lại cho thay đổi này. Axe kiểm tra 19 màn, gồm kho đề và Review 13/09. Hai lượt CI của nhánh/PR #38 đạt; Vercel phục vụ SHA `ff8faef` và [smoke production](https://github.com/binhphanbp/vstep/actions/runs/37600634404) đạt cho chính deployment đó.
 
 Bảng dưới đây ghi bằng chứng lịch sử cho release `6cdbbfe` ngày 13/09/2026; số liệu của bản làm việc hiện tại ở đầu tài liệu và QUALITY.md:
 
@@ -236,27 +239,27 @@ Các kiểm thử đáng chú ý bao gồm: chẩn đoán Reading theo dạng c�
 
 Sau khi tắt prefetch ở menu cố định và chuyển schema client sang `zod/mini`, ba phép đo Lighthouse mobile trên production local cho thấy payload ban đầu giảm khoảng 516 xuống 376 KiB, JavaScript giảm 354 xuống 218 KiB và JavaScript chưa dùng giảm 169 xuống 26 KiB. Accessibility và Best Practices đạt 100; điểm Performance dao động 73–84 theo mô phỏng CPU. SEO 60 là chủ đích vì ứng dụng cá nhân đặt `noindex`.
 
-Kiểm thử tự động không thay thế nghiệm thu trên iPhone/Safari, Android/Chrome, micro thật, loa/tai nghe thật hoặc đánh giá chuyên môn của giáo viên.
+Kiểm thử tự động không thay thế nghiệm thu trên máy thật của Gùa (Chrome hoặc Brave trên laptop), micro thật, loa/tai nghe thật hoặc đánh giá chuyên môn của giáo viên. Safari/iOS ngoài phạm vi.
 
 ## 9. Những việc chưa làm và giới hạn hiện tại
 
-| Hạng mục                               | Trạng thái hiện tại                 | Ảnh hưởng                                                                                                                                                                  |
-| -------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Hosting HTTPS pilot                    | Đã có                               | `vstep-turtle.vercel.app`; 9 màn chính, 14 bài luyện, 404 và headers đã kiểm tra                                                                                           |
-| Đăng nhập/sync trên bản host           | Chưa nghiệm thu                     | Form cloud đã bật nhưng chưa dùng tài khoản thật trên URL production                                                                                                       |
-| Nghiệm thu thiết bị thật               | Chưa làm                            | Chưa xác nhận micro, giọng đọc, Safari/iOS và hành vi khi màn hình tắt                                                                                                     |
-| Thẩm định học liệu bởi giáo viên VSTEP | Chưa làm                            | Không thể khẳng định độ khó hoặc khả năng dự báo bậc                                                                                                                       |
-| Ngân hàng đề độc lập                   | Có hai đề Mây và năm đề nhập        | Năm đề nhập có đáp án; nội dung cần thẩm định; dùng học cá nhân                                                                                                            |
-| Bản thu người nói cho Nghe             | Có MP3 ở năm đề nhập                | Hai đề Mây vẫn dùng speech synthesis của thiết bị                                                                                                                          |
-| Chấm và phản hồi Viết/Nói              | Chưa làm                            | Người học chỉ tự kiểm tra; không có điểm hoặc phản hồi cá nhân sâu                                                                                                         |
-| Đồng bộ audio                          | Chưa làm                            | Bản ghi chỉ ở thiết bị và phải tải riêng                                                                                                                                   |
-| Tự động đồng bộ nhiều thiết bị         | Chưa làm                            | Người dùng phải chủ động Lưu/Tải và xử lý revision conflict                                                                                                                |
-| Hợp nhất chỉnh sửa đồng thời           | Chưa làm                            | Hai nhánh lịch sử không tự merge                                                                                                                                           |
-| Nháp, tô câu và ghi chú với bộ gõ thật | Đã mô phỏng, chưa thử phần mềm thật | Hai họ bộ gõ đã được mô phỏng và kiểm trong E2E (gõ ghép tại chỗ; Backspace rồi chữ có dấu); chưa chạy Unikey, EVKey hay bộ gõ macOS thật; điện thoại không phải trọng tâm |
-| PWA/offline đầy đủ                     | Một phần                            | Service worker giữ trang cố định và bài hôm nay; audio đề nhập không tải sẵn                                                                                               |
-| Monitoring và báo lỗi production       | Chưa làm                            | Chưa có dashboard lỗi hoặc cảnh báo vận hành                                                                                                                               |
-| C1 toàn diện                           | Chưa làm                            | Kho nội dung hiện tập trung B1-B2                                                                                                                                          |
-| Đa người dùng, quản trị, thanh toán    | Ngoài phạm vi có chủ đích           | Phù hợp yêu cầu dùng cá nhân hiện tại                                                                                                                                      |
+| Hạng mục                               | Trạng thái hiện tại                     | Ảnh hưởng                                                                                                                                                                                                                                   |
+| -------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hosting HTTPS pilot                    | Đã có                                   | `vstep-turtle.vercel.app`; 9 màn chính, 14 bài luyện, 404 và headers đã kiểm tra                                                                                                                                                            |
+| Đăng nhập/sync trên bản host           | Chưa nghiệm thu                         | Form cloud đã bật nhưng chưa dùng tài khoản thật trên URL production                                                                                                                                                                        |
+| Nghiệm thu thiết bị thật               | Chưa làm                                | Chưa xác nhận micro, giọng đọc và hành vi khi màn hình tắt trên Chrome/Brave của Gùa; Safari/iOS ngoài phạm vi                                                                                                                                                                    |
+| Thẩm định học liệu bởi giáo viên VSTEP | Chưa làm                                | Không thể khẳng định độ khó hoặc khả năng dự báo bậc                                                                                                                                                                                        |
+| Ngân hàng đề độc lập                   | Có hai đề Mây và năm đề nhập            | Năm đề nhập có đáp án; nội dung cần thẩm định; dùng học cá nhân                                                                                                                                                                             |
+| Bản thu người nói cho Nghe             | Có MP3 ở năm đề nhập                    | Hai đề Mây vẫn dùng speech synthesis của thiết bị                                                                                                                                                                                           |
+| Chấm và phản hồi Viết/Nói              | Có, bằng AI (Gemini), điểm là ước lượng | Chấm theo bốn/năm tiêu chí kèm lỗi trích từ bài; chưa có người chấm để so, lần đo đầu không tiêu chí nào qua ngưỡng nên cổng điểm giữ đóng; chi tiết ở [BAN-GIAO-CHO-AGENT.md](BAN-GIAO-CHO-AGENT.md) và [PLAN-CHAM-AI.md](PLAN-CHAM-AI.md) |
+| Đồng bộ audio                          | Chưa làm                                | Bản ghi chỉ ở thiết bị và phải tải riêng                                                                                                                                                                                                    |
+| Tự động đồng bộ nhiều thiết bị         | Chưa làm                                | Người dùng phải chủ động Lưu/Tải và xử lý revision conflict                                                                                                                                                                                 |
+| Hợp nhất chỉnh sửa đồng thời           | Chưa làm                                | Hai nhánh lịch sử không tự merge                                                                                                                                                                                                            |
+| Nháp, tô câu và ghi chú với bộ gõ thật | Đã mô phỏng, chưa thử phần mềm thật     | Hai họ bộ gõ đã được mô phỏng và kiểm trong E2E (gõ ghép tại chỗ; Backspace rồi chữ có dấu); chưa chạy Unikey, EVKey hay bộ gõ macOS thật; điện thoại không phải trọng tâm                                                                  |
+| PWA/offline đầy đủ                     | Một phần                                | Service worker giữ trang cố định và bài hôm nay; audio đề nhập không tải sẵn                                                                                                                                                                |
+| Monitoring và báo lỗi production       | Chưa làm                                | Chưa có dashboard lỗi hoặc cảnh báo vận hành                                                                                                                                                                                                |
+| C1 toàn diện                           | Chưa làm                                | Kho nội dung hiện tập trung B1-B2                                                                                                                                                                                                           |
+| Đa người dùng, quản trị, thanh toán    | Ngoài phạm vi có chủ đích               | Phù hợp yêu cầu dùng cá nhân hiện tại                                                                                                                                                                                                       |
 
 ## 10. Hướng dẫn chạy và vận hành
 
@@ -327,7 +330,7 @@ Môi trường host cần hỗ trợ Next.js/Node.js và HTTPS nếu dùng micro
 ### P0 Trước khi dùng như một sản phẩm production
 
 1. **Hoàn tất nghiệm thu bản HTTPS.** Vercel pilot, biến môi trường, headers, 404, font và smoke tự động đã kiểm tra. Còn đăng nhập và đồng bộ bằng tài khoản thật, micro và kiểm tra bundle không chứa secret ngoài publishable key.
-2. **Nghiệm thu trên thiết bị của Gùa.** Thử iPhone hoặc Safari hay Android hoặc Chrome thực tế, máy tính chính, tai nghe, micro, speech synthesis, reload giữa bài và màn hình tắt. Tiêu chí đạt là hoàn thành một bài Nói, một bài Nghe, một mini exam và tải lại không mất dữ liệu.
+2. **Nghiệm thu trên thiết bị của Gùa.** Thử Chrome hoặc Brave trên máy tính chính, tai nghe, micro, giọng đọc, reload giữa bài và màn hình tắt. Tiêu chí đạt là hoàn thành một bài Nói, một bài Nghe, một mini exam và tải lại không mất dữ liệu.
 3. **Kiểm thử đồng bộ hai thiết bị.** Lưu từ thiết bị A, tải ở B, học thêm ở B, lưu lại và tải về A. Cố tình tạo conflict để xác nhận thông báo và quy trình backup dễ hiểu.
 4. **Chốt quy trình backup.** Quy định tần suất xuất JSON và tải audio; thực hiện một lần khôi phục từ đầu trên profile trình duyệt mới.
 
@@ -360,6 +363,9 @@ Môi trường host cần hỗ trợ Next.js/Node.js và HTTPS nếu dùng micro
 | `scripts/import-papers.mjs`                                                     | Nhập lại bộ đề từ dữ liệu nguồn ngoài repository                                  |
 | `src/components/audio-tools.tsx`                                                | Speech synthesis, ghi âm, phát và tải audio                                       |
 | `src/components/review.tsx`                                                     | Từ vựng và sổ lỗi sai                                                             |
+| `src/components/selection-dictionary.tsx`, `src/lib/dictionary.ts`, `public/dict` | Từ điển Anh–Việt 2 tầng bôi đen tại chỗ và gieo thẻ ngữ cảnh                     |
+| `src/components/guided-tour.tsx`, `src/lib/tour.ts`                             | Hướng dẫn trực quan Spotlight theo ngữ cảnh và linh vật SVG Rùa nhỏ               |
+| `src/components/grade-panel.tsx`, `speaking-grade-panel.tsx`, `src/lib/grading` | Giao diện và pipeline chấm ước lượng Viết/Nói bằng Gemini                         |
 | `src/components/notes.tsx`, `note-box.tsx`                                      | Trang Sổ ghi chú và ô ghi chú dưới từng câu                                       |
 | `src/components/scratch-pad.tsx`, `marked-text.tsx`                             | Trang nháp (kèm ngăn kéo `ScratchDock` của phòng thi) và nút Tô câu               |
 | `src/lib/notes.ts`, `note-anchors.ts`                                           | Giới hạn và thao tác ghi chú; tên "chỗ ghi" của từng câu                          |

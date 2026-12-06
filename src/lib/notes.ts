@@ -215,7 +215,11 @@ export function editNote(
   const notes = withoutExpired(allNotes(state), now).map((entry) =>
     entry.id === id ? note : entry,
   );
-  if (body !== undefined && body.length > current.body.length) {
+  if (
+    body !== undefined &&
+    new TextEncoder().encode(body).length >
+      new TextEncoder().encode(current.body).length
+  ) {
     const full = whyNotFit(notes);
     if (full) return { state, error: full };
   }

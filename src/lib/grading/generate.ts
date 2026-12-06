@@ -40,24 +40,29 @@ export function linkAbort(parent?: AbortSignal) {
 
 /**
  * Runs tasks in parallel and aborts `controller` the moment any branch fails,
- * so sibling model calls stop immediately instead of running in the background.
+ * then waits for every started task to settle before propagating the failure.
  */
-export function allOrAbort<T>(
+export async function allOrAbort<T>(
   controller: AbortController,
   tasks: (() => Promise<T>)[],
 ): Promise<T[]> {
-  controller.signal.throwIfAborted();
-  return Promise.all(
-    tasks.map(async (task) => {
-      try {
-        controller.signal.throwIfAborted();
-        return await task();
-      } catch (error) {
-        controller.abort();
-        throw error;
-      }
-    }),
-  );
+  const { signal } = controller;
+  signal.throwIfAborted();
+  const pending = tasks.map(async (task) => {
+    try {
+      signal.throwIfAborted();
+      return await task();
+    } catch (error) {
+      controller.abort(error);
+      throw error;
+    }
+  });
+  try {
+    return await Promise.all(pending);
+  } catch (error) {
+    await Promise.allSettled(pending);
+    throw signal.reason ?? error;
+  }
 }
 
 /** A hash that stands for "this exact grading request", for caching results. */

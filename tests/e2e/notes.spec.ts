@@ -48,8 +48,8 @@ const withRun = (): StudyState => ({
   ...freshState(),
   paperRuns: [finishedRun()] as unknown as StudyState["paperRuns"],
 });
-const at = (minutes: number) =>
-  new Date(Date.parse("2026-10-08T01:00:00.000Z") + minutes * 60_000);
+const base = Date.now() - 86_400_000;
+const at = (minutes: number) => new Date(base + minutes * 60_000);
 
 /** Writes a note the way the app does, so the seeded state is one it could have made. */
 function seedNote(
@@ -350,6 +350,42 @@ test("the notebook finds, filters, stars, opens the place, deletes and restores"
     .click();
   await expect(page.locator("details.note-bin")).toHaveCount(0);
   expect((await saved(page)).notes).toHaveLength(3);
+
+  // Deleting the very last remaining note in the notebook MUST still keep "Hoàn tác"
+  // visible and focused on the empty state, and restoring from the bin leaves no stale undo.
+  while ((await cards.count()) > 1) {
+    await cards.first().getByRole("button", { name: "Xóa" }).click();
+    page.once("dialog", (dialog) => void dialog.accept());
+    if (!(await page.locator("details.note-bin[open]").count())) {
+      await page.locator("details.note-bin summary").click();
+    }
+    await page
+      .locator("details.note-bin")
+      .getByRole("button", { name: "Xóa hẳn" })
+      .first()
+      .click();
+  }
+  await expect(cards).toHaveCount(1);
+  await cards.first().getByRole("button", { name: "Xóa" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Chưa có ghi chú nào" }),
+  ).toBeVisible();
+  const lastUndo = page.getByRole("button", { name: "Hoàn tác" });
+  await expect(lastUndo).toBeVisible();
+  await expect(lastUndo).toBeFocused();
+  await lastUndo.click();
+  await expect(cards).toHaveCount(1);
+
+  // Deleting again and restoring via "Đã xóa gần đây" clears the undo banner cleanly
+  await cards.first().getByRole("button", { name: "Xóa" }).click();
+  await expect(lastUndo).toBeVisible();
+  await page.locator("details.note-bin summary").click();
+  await page
+    .locator("details.note-bin")
+    .getByRole("button", { name: "Khôi phục" })
+    .click();
+  await expect(cards).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Hoàn tác" })).toHaveCount(0);
 });
 
 test("printing the notebook leaves the notes and nothing else", async ({

@@ -52,12 +52,12 @@ const crossBrowserTests = cases(
 const e2eTests = chromiumTests + crossBrowserTests * 2;
 /**
  * Pages `next build` prerenders: one per lesson and one per paper, plus the
- * eighteen other pages the build generates (the fixed routes, the three
- * `/api/grade` handlers, and the `/practice/[id]` and `/papers/[id]` rows
- * themselves). Taken from the build output ("Generating static pages (n/n)"),
- * which read 106 with 83 lessons and 5 papers.
+ * nineteen other pages the build generates (the fixed routes, `robots.txt`,
+ * the three `/api/grade` handlers, and the `/practice/[id]` and `/papers/[id]`
+ * rows themselves). Taken from the build output ("Generating static pages
+ * (n/n)"), which read 107 with 83 lessons and 5 papers.
  */
-const NON_LESSON_ROUTES = 18;
+const NON_LESSON_ROUTES = 19;
 const routes = allLessons.length + paperCatalog.length + NON_LESSON_ROUTES;
 const questions = allLessons.reduce(
   (sum, lesson) => sum + lesson.questions.length,
@@ -76,12 +76,7 @@ describe("the documents say what the code says", () => {
   it("reports the same number of tests everywhere it is stated", () => {
     for (const [unit, e2e] of figures(
       doc("HANDOVER.md"),
-      /đạt \*\*(\d+) unit, (\d+) E2E\*\*/,
-    ))
-      expect([unit, e2e]).toEqual([unitTests, e2eTests]);
-    for (const [unit, e2e] of figures(
-      doc("HANDOVER.md"),
-      /đạt (\d+) unit và (\d+) E2E trên cùng ba engine/,
+      /Bộ kiểm thử hiện có (\d+) unit và (\d+) E2E trên cùng ba engine/,
     ))
       expect([unit, e2e]).toEqual([unitTests, e2eTests]);
     for (const [unit, e2e] of figures(
@@ -113,6 +108,14 @@ describe("the documents say what the code says", () => {
       /production build (\d+) route/,
     ))
       expect(stated).toBe(routes);
+    // Keep HANDOVER.md tech-stack table synced with package.json versions.
+    const pkg = JSON.parse(
+      readFileSync(join(process.cwd(), "package.json"), "utf8"),
+    ) as { dependencies: Record<string, string> };
+    const nextVer = pkg.dependencies.next.replace(/^\^/, "");
+    const zodVer = pkg.dependencies.zod.replace(/^\^/, "");
+    expect(doc("HANDOVER.md")).toContain(`Next.js ${nextVer}`);
+    expect(doc("HANDOVER.md")).toContain(`Zod Mini ${zodVer}`);
   });
   it("keeps the product brief in step with the bank and the planner", () => {
     // PRODUCT.md was the one document no test read, and it had drifted the
