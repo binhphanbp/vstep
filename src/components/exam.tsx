@@ -13,9 +13,11 @@ import {
   advanceExam,
   examMinutes,
   getExamStages,
+  matchingActiveExam,
   nextStep,
   recordAttempt,
   wordCount,
+  type ExamSession,
 } from "@/lib/learning";
 import { allLessons as lessons } from "@/lib/full-exam-content";
 import { SkillIcon } from "./icons";
@@ -54,15 +56,6 @@ export function ExamPage() {
   // The second paper shares nothing with the first, so its warning differs.
   const paper2 = sitting === "full2";
   const deadline = exam && !exam.finished ? exam.deadline : 0;
-  // Which material is open is part of the session, not of this tab: a reload
-  // in the middle of the 60-minute Reading part has to come back to the same
-  // passage while the clock keeps running.
-  const openMaterial = (index: number) =>
-    update((s) =>
-      s.exam && !s.exam.finished
-        ? { ...s, exam: { ...s.exam, material: index } }
-        : s,
-    );
   useEffect(() => {
     const tick = () => {
       const time = Date.now();
@@ -161,7 +154,7 @@ export function ExamPage() {
     )
       return;
     update((s) =>
-      s.exam?.id === submitting.id && s.exam.stage === submitting.stage
+      matchingActiveExam(s.exam, submitting)
         ? advanceExam(s, Date.now(), true)
         : s,
     );
@@ -424,7 +417,11 @@ export function ExamPage() {
             type="button"
             className="button secondary"
             onClick={() => {
-              update((s) => ({ ...s, exam: null }));
+              update((s) =>
+                s.exam?.id === exam.id && s.exam.finished
+                  ? { ...s, exam: null }
+                  : s,
+              );
               setReady(false);
             }}
           >
@@ -567,13 +564,15 @@ export function ExamPage() {
                   marks={exam.marks?.[lesson.id]}
                   onToggle={(sentence) =>
                     applyChange(update, (s) =>
-                      toggleExamMark(
-                        s,
-                        exam.id,
-                        lesson.id,
-                        lesson.text,
-                        sentence,
-                      ),
+                      s.exam?.id === exam.id && s.exam.finished
+                        ? toggleExamMark(
+                            s,
+                            exam.id,
+                            lesson.id,
+                            lesson.text,
+                            sentence,
+                          )
+                        : { state: s },
                     )?.error
                   }
                 />
@@ -608,6 +607,20 @@ export function ExamPage() {
       </div>
     );
   }
+  const editStage = (
+    change: (current: ExamSession) => ExamSession,
+    { beforeDeadline = false } = {},
+  ) =>
+    update((s) => {
+      // The store refreshes from other tabs before this callback runs.
+      const current = matchingActiveExam(s.exam, exam);
+      if (!current) return s;
+      if (beforeDeadline && Date.now() >= current.deadline) return s;
+      return { ...s, exam: change(current) };
+    });
+  // Persist the open material so a reload resumes at the same place.
+  const openMaterial = (index: number) =>
+    editStage((current) => ({ ...current, material: index }));
   const stage = examStages[exam.stage];
   const remaining = Math.max(0, Math.ceil((exam.deadline - now) / 1000));
   const currentLessons = stage.lessonIds.map((id) =>
@@ -699,13 +712,15 @@ export function ExamPage() {
                   marks={exam.marks?.[lesson.id]}
                   onToggle={(sentence) =>
                     applyChange(update, (s) =>
-                      toggleExamMark(
-                        s,
-                        exam.id,
-                        lesson.id,
-                        lesson.text,
-                        sentence,
-                      ),
+                      matchingActiveExam(s.exam, exam)
+                        ? toggleExamMark(
+                            s,
+                            exam.id,
+                            lesson.id,
+                            lesson.text,
+                            sentence,
+                          )
+                        : { state: s },
                     )?.error
                   }
                 />
@@ -715,7 +730,9 @@ export function ExamPage() {
               value={exam.scratch?.[lesson.id] ?? ""}
               onChange={(value) =>
                 applyChange(update, (s) =>
-                  setExamScratch(s, exam.id, lesson.id, value),
+                  matchingActiveExam(s.exam, exam)
+                    ? setExamScratch(s, exam.id, lesson.id, value)
+                    : { state: s },
                 )?.error
               }
               label={`Nháp cho ${lesson.title}`}
@@ -736,16 +753,12 @@ export function ExamPage() {
                 chosen={exam.answers[q.id]}
                 submitted={false}
                 onChoose={(value) =>
-                  update((s) =>
-                    s.exam && !s.exam.finished && Date.now() < s.exam.deadline
-                      ? {
-                          ...s,
-                          exam: {
-                            ...s.exam,
-                            answers: { ...s.exam.answers, [q.id]: value },
-                          },
-                        }
-                      : s,
+                  editStage(
+                    (current) => ({
+                      ...current,
+                      answers: { ...current.answers, [q.id]: value },
+                    }),
+                    { beforeDeadline: true },
                   )
                 }
               />
@@ -768,17 +781,13 @@ export function ExamPage() {
                   }
                   maxLength={30000}
                   onChange={(e) =>
-                    update((s) =>
-                      s.exam && !s.exam.finished && Date.now() < s.exam.deadline
-                        ? {
-                            ...s,
-                            exam: {
-                              ...s.exam,
-                              [isTask2(lesson.id) ? "writingTask2" : "writing"]:
-                                e.target.value,
-                            },
-                          }
-                        : s,
+                    editStage(
+                      (current) => ({
+                        ...current,
+                        [isTask2(lesson.id) ? "writingTask2" : "writing"]:
+                          e.target.value,
+                      }),
+                      { beforeDeadline: true },
                     )
                   }
                 />
@@ -842,26 +851,19 @@ export function ExamPage() {
                       type="checkbox"
                       checked={(exam.spoken ?? []).includes(lesson.id)}
                       onChange={(e) =>
-                        update((s) =>
-                          s.exam && !s.exam.finished
-                            ? {
-                                ...s,
-                                exam: {
-                                  ...s.exam,
-                                  spoken: e.target.checked
-                                    ? [
-                                        ...new Set([
-                                          ...(s.exam.spoken ?? []),
-                                          lesson.id,
-                                        ]),
-                                      ]
-                                    : (s.exam.spoken ?? []).filter(
-                                        (id) => id !== lesson.id,
-                                      ),
-                                },
-                              }
-                            : s,
-                        )
+                        editStage((current) => ({
+                          ...current,
+                          spoken: e.target.checked
+                            ? [
+                                ...new Set([
+                                  ...(current.spoken ?? []),
+                                  lesson.id,
+                                ]),
+                              ]
+                            : (current.spoken ?? []).filter(
+                                (id) => id !== lesson.id,
+                              ),
+                        }))
                       }
                     />
                     <span>

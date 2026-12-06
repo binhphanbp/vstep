@@ -2363,6 +2363,17 @@ export function examMinutes(mode?: "mini" | "full" | "full2") {
 /** The short sitting, for the places that offer it by length. */
 export const MINI_EXAM_MINUTES = examMinutes("mini");
 
+export function matchingActiveExam(
+  exam: StudyState["exam"],
+  expected: Pick<ExamSession, "id" | "stage">,
+): ExamSession | null {
+  return exam?.id === expected.id &&
+    !exam.finished &&
+    exam.stage === expected.stage
+    ? exam
+    : null;
+}
+
 /** Absolute deadlines survive reload, sleep, background tabs, and app crashes. */
 export function advanceExam(
   state: StudyState,
