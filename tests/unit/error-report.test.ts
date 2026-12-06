@@ -59,7 +59,10 @@ describe("the bug report file", () => {
         body: "Ghi chú đã xóa",
       },
     ];
-    recordError("Boom", "window:12");
+    recordError(
+      "Boom with jwt eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc and mail gua@example.com at https://app.local/settings?token=secret123",
+      "window:12",
+    );
     const report = buildErrorReport(state, "");
     const serialised = JSON.stringify(report);
     expect(report.counts.attempts).toBe(1);
@@ -73,6 +76,9 @@ describe("the bug report file", () => {
     expect(serialised).not.toContain("người nói đổi ý");
     expect(serialised).not.toContain("shuttle");
     expect(serialised).not.toContain("Ghi chú đã xóa");
+    expect(serialised).not.toContain("eyJhbGciOiJIUzI1Ni");
+    expect(serialised).not.toContain("gua@example.com");
+    expect(serialised).not.toContain("secret123");
     expect(errorReportText(report)).toContain("1 ghi chú");
     expect(errorReportText(report)).not.toContain("người nói đổi ý");
   });

@@ -39,10 +39,12 @@ import {
   forgetAvailability,
   getAiSettings,
   getServerAiSettings,
-  gradingAvailable,
+  gradingStatus,
   saveAiSettings,
   subscribeAiSettings,
+  type GradingStatus,
 } from "@/lib/grading/client";
+import { MIN_PASSCODE_LENGTH } from "@/lib/grading/config";
 import {
   CLOUD_REQUEST_TIMEOUT,
   isCloudTimeout,
@@ -67,7 +69,8 @@ import {
   sendErrorReport,
 } from "@/lib/error-log";
 export function SettingsPage() {
-  const { state, update, replace, toast, storageError } = useStudy();
+  const { state, update, replace, toast, storageError, storageCorrupt } =
+    useStudy();
   const [profile, setProfile] = useState<Profile>(state.profile);
   const profileVersion = JSON.stringify(state.profile);
   const [loadedProfile, setLoadedProfile] = useState(profileVersion);
@@ -125,10 +128,7 @@ export function SettingsPage() {
         )
       )
         return;
-      downloadBackup(
-        Boolean(storageError),
-        `may-before-import-${localDay()}.json`,
-      );
+      downloadBackup(storageCorrupt, `may-before-import-${localDay()}.json`);
       replace({ ...parsed, updatedAt: new Date().toISOString() });
       setProfile(parsed.profile);
       toast("Đã khôi phục bản sao học tập.");
@@ -142,7 +142,7 @@ export function SettingsPage() {
     <div className="page">
       <div className="page-heading">
         <div>
-          <div className="eyebrow">
+          <div className="eyebrow" lang="en">
             <Heart size={15} />
             MADE FOR {profile.name.toLocaleUpperCase("vi")}
           </div>
@@ -296,7 +296,7 @@ export function SettingsPage() {
           </div>
         </form>
         <div className="stack">
-          <CloudSettings storageError={storageError} />
+          <CloudSettings storageCorrupt={storageCorrupt} />
           <section className="panel">
             <div className="section-title">
               <LifeBuoy size={20} />
@@ -370,7 +370,7 @@ export function SettingsPage() {
             <p className="help-copy">
               Xuất tiến độ, lượt làm đề nhập, bài viết, bản nháp và lịch ôn ra
               file JSON. File không chứa bản ghi âm: bản ghi của từng buổi nằm ở
-              trang Lịch sử, mở buổi học rồi tải hoặc xóa từng bản.
+              trang Nhìn lại tiến bộ, mở buổi học rồi tải hoặc xóa từng bản.
             </p>
             <div className="button-row">
               <button
@@ -378,7 +378,7 @@ export function SettingsPage() {
                 className="button secondary"
                 onClick={() =>
                   downloadBackup(
-                    Boolean(storageError),
+                    storageCorrupt,
                     `may-backup-${localDay()}.json`,
                   )
                 }
@@ -433,7 +433,7 @@ export function SettingsPage() {
     </div>
   );
 }
-function CloudSettings({ storageError }: { storageError: string }) {
+function CloudSettings({ storageCorrupt }: { storageCorrupt: boolean }) {
   const { replace, toast } = useStudy();
   const [user, setUser] = useState<{ id: string; email?: string } | null>(null);
   const [email, setEmail] = useState("");
@@ -497,7 +497,7 @@ function CloudSettings({ storageError }: { storageError: string }) {
     if (!supabase || !user || pendingSync.current) return;
     // With damaged device data the in-memory state is empty, and the cloud
     // keeps only one row: pushing it would destroy the last good copy.
-    if (direction === "push" && storageError) {
+    if (direction === "push" && storageCorrupt) {
       setError(
         "Dữ liệu trên thiết bị đang lỗi nên chưa thể lưu lên đám mây — làm vậy sẽ ghi đè bản đám mây bằng một hồ sơ trống. Hãy xuất bản gốc ở mục sao lưu, rồi tải bản đám mây về hoặc nhập lại một bản hợp lệ.",
       );
@@ -553,10 +553,7 @@ function CloudSettings({ storageError }: { storageError: string }) {
           )
         )
           return;
-        downloadBackup(
-          Boolean(storageError),
-          `may-before-cloud-${localDay()}.json`,
-        );
+        downloadBackup(storageCorrupt, `may-before-cloud-${localDay()}.json`);
         replace({ ...parsed, updatedAt: new Date().toISOString() });
         try {
           localStorage.setItem(
@@ -676,7 +673,7 @@ function CloudSettings({ storageError }: { storageError: string }) {
             <button
               type="button"
               className="button primary small"
-              disabled={busy || Boolean(storageError)}
+              disabled={busy || storageCorrupt}
               onClick={() => sync("push")}
             >
               <Upload size={15} />
@@ -932,8 +929,8 @@ function StoragePanel() {
         </button>
       </div>
       <p className="help-copy">
-        Xoá từng bản ghi của một buổi cụ thể ở trang Lịch sử. Bản ghi bị xoá
-        không khôi phục được.
+        Xoá từng bản ghi của một buổi cụ thể ở trang Nhìn lại tiến bộ. Bản ghi
+        bị xoá không khôi phục được.
       </p>
     </section>
   );
@@ -946,11 +943,12 @@ function AiPanel() {
     getAiSettings,
     getServerAiSettings,
   );
-  const [available, setAvailable] = useState<boolean | null>(null);
+  const [server, setServer] = useState<GradingStatus | null>(null);
+  const available = server === null ? null : server.available;
   const [code, setCode] = useState("");
   useEffect(() => {
     let alive = true;
-    void gradingAvailable().then((value) => alive && setAvailable(value));
+    void gradingStatus().then((value) => alive && setServer(value));
     return () => {
       alive = false;
     };
@@ -967,11 +965,13 @@ function AiPanel() {
           ? "Đang hỏi máy chủ…"
           : available
             ? "Máy chủ của Mây đã bật chức năng này."
-            : "Máy chủ của Mây chưa bật chức năng này (người quản lý cần đặt khóa và mã chấm bài), nên nút “Chấm bằng AI” chưa hiện."}
+            : server?.weakPasscode
+              ? `Máy chủ của Mây đang tắt chức năng này vì mã chấm bài đặt trên máy chủ (biến GRADER_PASSCODE) quá ngắn: cần ít nhất ${MIN_PASSCODE_LENGTH} ký tự, nên dùng một chuỗi dài ngẫu nhiên. Đổi mã ở Vercel rồi triển khai lại.`
+              : "Máy chủ của Mây chưa bật chức năng này (người quản lý cần đặt khóa và mã chấm bài), nên nút “Chấm bằng AI” chưa hiện."}
       </p>
       <p className="help-copy">
-        Chỉ khi bạn bấm “Chấm bằng AI” (hoặc “Chấm phần Nói” ở màn chữa đề) thì
-        bài mới được gửi đi. Không bấm thì không có gì rời khỏi máy bạn.
+        Chỉ khi bạn bấm “Chấm bằng AI” (hoặc “Chấm phần Nói”) thì bài mới được
+        gửi đi. Không bấm thì không có gì rời khỏi máy bạn.
       </p>
       <ul className="help-list">
         <li>

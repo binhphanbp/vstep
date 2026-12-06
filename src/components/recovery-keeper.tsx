@@ -29,7 +29,7 @@ const QUIET = 2000;
  * never by a profile that an older build may have emptied.
  */
 export function RecoveryKeeper() {
-  const { state, ready, storageError, update, toast } = useStudy();
+  const { state, ready, storageCorrupt, update, toast } = useStudy();
   const started = useRef(false);
   const settled = useRef(false);
   // The parts of the profile the copy was last made from, by reference: an
@@ -59,7 +59,7 @@ export function RecoveryKeeper() {
     // Not before the copy has been read: this one would overwrite it. Nor
     // while the profile cannot be read: what is in memory is then empty, and
     // the copy may be the only other place the notes are.
-    if (!settled.current || getSnapshot().storageError) return;
+    if (!settled.current || getSnapshot().storageCorrupt) return;
     const current = currentBackupState();
     // A profile that no save of this build has stamped may be one an older tab
     // emptied. With a copy to protect, wait until a save of this build says the
@@ -67,6 +67,8 @@ export function RecoveryKeeper() {
     if (writtenByOlderBuild(current) && haveCopy.current) return;
     const parts = [
       current.notes,
+      current.customWords,
+      current.grades,
       current.attempts,
       current.paperRuns,
       current.exam,
@@ -93,7 +95,7 @@ export function RecoveryKeeper() {
   }, [write]);
 
   useEffect(() => {
-    if (!ready || started.current || storageError) return;
+    if (!ready || started.current || storageCorrupt) return;
     started.current = true;
     void (async () => {
       // No saved profile: a fresh start, or one the learner wiped. A copy left
@@ -149,7 +151,7 @@ export function RecoveryKeeper() {
       settled.current = true;
       void keep();
     })();
-  }, [ready, storageError, update, toast, keep]);
+  }, [ready, storageCorrupt, update, toast, keep]);
 
   useEffect(() => {
     if (!ready) return;

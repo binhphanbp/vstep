@@ -206,6 +206,36 @@ export const SPEAKING_PARTS = [
   { prepSeconds: 60, talkSeconds: 180 },
 ] as const;
 
+/** True when an objective question is marked to revisit before submitting. */
+export function isPaperFlagged(run: Pick<PaperRun, "flagged">, itemId: string) {
+  return Boolean(run.flagged?.includes(itemId));
+}
+
+/** Toggles a question's revisit flag inside the current sitting. */
+export function togglePaperFlag(run: PaperRun, itemId: string): PaperRun {
+  const current = run.flagged ?? [];
+  const next = current.includes(itemId)
+    ? current.filter((id) => id !== itemId)
+    : [...current, itemId].slice(-200);
+  if (next.length === 0) {
+    const { flagged: _dropped, ...rest } = run;
+    void _dropped;
+    return rest as PaperRun;
+  }
+  return { ...run, flagged: next };
+}
+
+/** How many questions in `stage` are currently flagged for review. */
+export function paperFlaggedCount(paper: Paper, run: PaperRun, stage: number) {
+  const section = paper.sections[stage];
+  if (section.skill !== "listening" && section.skill !== "reading") return 0;
+  const flagged = new Set(run.flagged ?? []);
+  if (!flagged.size) return 0;
+  return section.slots
+    .flatMap((slot) => slot.items)
+    .filter((item) => flagged.has(item.id)).length;
+}
+
 /** Where each reading question sits, for the question palette. */
 export function readingPalette(paper: Paper) {
   const section = paper.sections[1];

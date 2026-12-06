@@ -1,13 +1,19 @@
 "use client";
+import { useEffect } from "react";
+import { recordError } from "@/lib/error-log";
 
 export default function GlobalError({
+  error,
   reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  useEffect(() => {
+    recordError(error?.message || "global-render-error", "global-error");
+  }, [error]);
   return (
-    <html lang="vi">
+    <html lang="vi" translate="no">
       <body
         style={{
           margin: 0,

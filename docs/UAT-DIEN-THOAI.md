@@ -6,9 +6,9 @@ Thời gian ước tính: **25–35 phút**. Cần: điện thoại của Gùa, 
 
 ## Trước khi bắt đầu
 
-1. Mở **Cài đặt → Bản sao của hành trình → Tải bản sao** và giữ lại file JSON. Nếu bước nào làm hỏng dữ liệu thì còn đường lùi. Dữ liệu học của Gùa là bản duy nhất.
+1. Mở **Cài đặt → Bản sao của hành trình → Xuất bản sao** và giữ lại file JSON. Nếu bước nào làm hỏng dữ liệu thì còn đường lùi. Dữ liệu học của Gùa là bản duy nhất.
 2. Ghi lại: điện thoại gì, hệ điều hành bản mấy, trình duyệt gì (Safari hay Chrome), ngày giờ chạy.
-3. Mở `/settings` và ghi lại dòng **Dung lượng** đang hiển thị, để đối chiếu ở cuối.
+3. Mở `/settings` và ghi lại bảng **Chỗ ở của dữ liệu** đang hiển thị, để đối chiếu ở cuối.
 
 ## Danh sách kiểm
 
@@ -33,8 +33,8 @@ Thời gian ước tính: **25–35 phút**. Cần: điện thoại của Gùa, 
 | 15  | Bật chế độ máy bay, mở lại app                                 | Trang offline hiện ra, không màn hình trắng                                     |         |
 | 16  | Tắt chế độ máy bay, vào **Cài đặt → Đồng bộ**, lưu lên đám mây | Báo lưu xong, không lưu lặp                                                     |         |
 | 17  | Vào **Cài đặt → Khi có gì đó hỏng → Gửi báo lỗi**              | Mở được chỗ chia sẻ hoặc báo đã chép; nội dung dán ra không có bài viết nào     |         |
-| 18  | Vào **Cài đặt → Dung lượng**                                   | Số liệu hiện ra, so với số đã ghi ở đầu thì hợp lý                              |         |
-| 19  | Vào **Cài đặt → Bản sao**, tải bản sao lần nữa                 | File tải về được và mở được                                                     |         |
+| 18  | Vào **Cài đặt → Chỗ ở của dữ liệu**                            | Số liệu hiện ra, so với số đã ghi ở đầu thì hợp lý                              |         |
+| 19  | Vào **Cài đặt → Bản sao của hành trình → Xuất bản sao**        | File tải về được và mở được                                                     |         |
 | 20  | Đọc một màn bất kỳ ngoài nắng hoặc để độ sáng thấp             | Chữ vẫn đọc được, không quá nhạt                                                |         |
 
 ## Sau khi chạy xong

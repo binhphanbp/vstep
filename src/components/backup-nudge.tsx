@@ -15,7 +15,7 @@ import { useStudy } from "./study-provider";
  * draws nothing at all while there is nothing to ask.
  */
 export function BackupNudge() {
-  const { state, ready, storageError, toast } = useStudy();
+  const { state, ready, storageCorrupt, toast } = useStudy();
   // Making a copy changes what is on the device, not the profile: ask again.
   const [copies, refresh] = useState(0);
   // Worked out when the notes or the copies change, not on every render: the
@@ -46,10 +46,7 @@ export function BackupNudge() {
           type="button"
           className="button primary small"
           onClick={() => {
-            downloadBackup(
-              Boolean(storageError),
-              `may-backup-${localDay()}.json`,
-            );
+            downloadBackup(storageCorrupt, `may-backup-${localDay()}.json`);
             refresh((count) => count + 1);
             toast(
               "Đã tải bản sao lưu. Hãy cất file ở nơi an toàn, như Google Drive hoặc USB.",
