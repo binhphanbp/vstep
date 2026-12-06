@@ -84,39 +84,48 @@ test("a stale exam summary cannot clear a new sitting started in another tab", a
   expect(await savedStudy(other)).toBe(before);
 });
 
-async function expectStaleChoicesIgnored(
+async function expectStaleChoiceIgnored(
   page: Page,
   change: Partial<ExamSession>,
+  edit: (page: Page) => Promise<unknown>,
 ) {
   const other = await openStaleExam(page, {});
-  const answer = page.locator('input[name="fl1"]').first();
-  await expect(answer).toBeVisible();
+  await expect(page.locator('input[name="fl1"]').first()).toBeVisible();
   const before = await changeSavedExam(other, change);
 
-  await answer.click();
+  // Each edit starts with the old view. A rejected edit may refresh the page
+  // to the new sitting before a second interaction can run.
+  await edit(page);
   expect(await savedStudy(other)).toBe(before);
-  if (change.deadline === undefined) {
-    await page.getByLabel("Chọn ngữ liệu").selectOption("1");
-    expect(await savedStudy(other)).toBe(before);
-  }
 }
 
-test("stale answers and material choices cannot change another run", async ({
-  page,
-}) => {
-  await expectStaleChoicesIgnored(page, { id: "new-exam" });
+const chooseAnswer = (page: Page) =>
+  page.locator('input[name="fl1"]').first().click();
+const chooseMaterial = (page: Page) =>
+  page.getByLabel("Chọn ngữ liệu").selectOption("1");
+
+test("a stale answer cannot change another run", async ({ page }) => {
+  await expectStaleChoiceIgnored(page, { id: "new-exam" }, chooseAnswer);
 });
 
-test("stale answers and material choices cannot change another stage", async ({
+test("a stale material choice cannot change another run", async ({ page }) => {
+  await expectStaleChoiceIgnored(page, { id: "new-exam" }, chooseMaterial);
+});
+
+test("a stale answer cannot change another stage", async ({ page }) => {
+  await expectStaleChoiceIgnored(page, { stage: 1 }, chooseAnswer);
+});
+
+test("a stale material choice cannot change another stage", async ({
   page,
 }) => {
-  await expectStaleChoicesIgnored(page, { stage: 1 });
+  await expectStaleChoiceIgnored(page, { stage: 1 }, chooseMaterial);
 });
 
 test("stale answers cannot be saved past the current deadline", async ({
   page,
 }) => {
-  await expectStaleChoicesIgnored(page, { deadline: 0 });
+  await expectStaleChoiceIgnored(page, { deadline: 0 }, chooseAnswer);
 });
 
 async function expectStaleWritingIgnored(
