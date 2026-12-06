@@ -12,6 +12,7 @@ export type GenerateRequest = {
   parts: Part[];
   jsonSchema: object;
   thinking: Thinking;
+  signal?: AbortSignal;
 };
 
 /** Returns the reply already parsed from JSON; the caller validates the values. */

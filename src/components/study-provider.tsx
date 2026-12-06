@@ -1,9 +1,11 @@
 "use client";
+import { usePathname } from "next/navigation";
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -20,6 +22,8 @@ type Context = {
   state: StudyState;
   ready: boolean;
   storageError: string;
+  storageCorrupt: boolean;
+  recoveryBackups: readonly StudyState[];
   update: (fn: (s: StudyState) => StudyState) => void;
   addAttempt: (a: Attempt) => void;
   replace: (s: unknown) => void;
@@ -27,17 +31,51 @@ type Context = {
 };
 const StudyContext = createContext<Context | null>(null);
 export function StudyProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const prevPath = useRef(pathname);
   const snapshot = useSyncExternalStore(
     subscribe,
     getSnapshot,
     getServerSnapshot,
   );
-  const [message, setMessage] = useState("");
+  const [toastItem, setToastItem] = useState<{
+    text: string;
+    leaving: boolean;
+    shownAt: number;
+  } | null>(null);
+  const showToast = useCallback((next: string) => {
+    if (!next) {
+      setToastItem(null);
+      return;
+    }
+    setToastItem({ text: next, leaving: false, shownAt: Date.now() });
+  }, []);
   useEffect(() => {
-    if (!message) return;
-    const id = setTimeout(() => setMessage(""), 4500);
-    return () => clearTimeout(id);
-  }, [message]);
+    if (prevPath.current === pathname) return;
+    prevPath.current = pathname;
+    const now = Date.now();
+    const timer = window.requestAnimationFrame(() => {
+      setToastItem((current) => {
+        if (!current) return null;
+        return now - current.shownAt < 160 ? current : null;
+      });
+    });
+    return () => window.cancelAnimationFrame(timer);
+  }, [pathname]);
+  useEffect(() => {
+    if (!toastItem || toastItem.leaving) return;
+    const fadeTimer = setTimeout(() => {
+      setToastItem((current) =>
+        current ? { ...current, leaving: true } : null,
+      );
+    }, 4200);
+    return () => clearTimeout(fadeTimer);
+  }, [toastItem]);
+  useEffect(() => {
+    if (!toastItem?.leaving) return;
+    const clearTimer = setTimeout(() => setToastItem(null), 260);
+    return () => clearTimeout(clearTimer);
+  }, [toastItem?.leaving]);
   const addAttempt = useCallback(
     (attempt: Attempt) => updateStudy((s) => recordAttempt(s, attempt)),
     [],
@@ -49,13 +87,21 @@ export function StudyProvider({ children }: { children: ReactNode }) {
         update: updateStudy,
         addAttempt,
         replace: replaceStudy,
-        toast: setMessage,
+        toast: showToast,
       }}
     >
       {children}
-      {message && (
-        <div className="toast" role="status">
-          {message}
+      {toastItem && (
+        <div
+          className={`toast no-print ${toastItem.leaving ? "is-leaving" : ""}`}
+          role="status"
+          onClick={() =>
+            setToastItem((current) =>
+              current ? { ...current, leaving: true } : null,
+            )
+          }
+        >
+          {toastItem.text}
         </div>
       )}
     </StudyContext.Provider>

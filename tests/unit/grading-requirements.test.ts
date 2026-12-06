@@ -6,6 +6,7 @@ import {
   essayTemplateFor,
   requirementsFor,
 } from "../../src/lib/grading/requirements";
+import { allLessons } from "../../src/lib/full-exam-content";
 import {
   BAND_MARKS,
   SPEAKING_RUBRIC,
@@ -81,6 +82,25 @@ describe("what each task requires", () => {
     expect(
       requirementsFor("some-new-task", "Describe your favourite place."),
     ).toBeNull();
+  });
+  it("covers every Writing task across library, full exams 01–02, and all five imported papers", () => {
+    const writingLessons = allLessons.filter(
+      (lesson) => lesson.skill === "writing",
+    );
+    expect(writingLessons).toHaveLength(11);
+    for (const lesson of writingLessons) {
+      const reqs = requirementsFor(lesson.id, lesson.text);
+      expect(reqs, lesson.id).not.toBeNull();
+      expect(reqs!.length, lesson.id).toBeGreaterThanOrEqual(2);
+    }
+    expect(requirementsFor("exam2-writing-1", "anything")).toHaveLength(3);
+    for (const paper of ["132", "133", "134", "135", "review-1309"]) {
+      for (const slot of writingSlots(paper)) {
+        const reqs = requirementsFor(slot.id, slot.prompt);
+        expect(reqs, slot.id).not.toBeNull();
+        expect(reqs!.length, slot.id).toBeGreaterThanOrEqual(2);
+      }
+    }
   });
   it("recognises the essay types of all four imported Task 2 prompts once approved", () => {
     const types = ["132", "133", "134", "135"].map((paper) => {

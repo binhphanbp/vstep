@@ -114,6 +114,7 @@ test("a lesson: highlight by tap and by keyboard, jot, file it, write about a se
   await marked.locator("summary").click();
   await expect(marked.locator("li")).toHaveCount(2);
   const first = marked.locator("li").first();
+  await expect(first.locator("q")).toBeVisible();
   const quote = (await first.locator("q").innerText()).trim();
   await first.getByRole("button", { name: "Ghi chú về câu này" }).click();
   await first

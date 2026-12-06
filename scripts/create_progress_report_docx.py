@@ -24,7 +24,7 @@ def main() -> None:
 
     date = doc.add_paragraph()
     date.paragraph_format.space_after = Pt(14)
-    set_run_font(date.add_run("Cập nhật ngày 08 tháng 10 năm 2026"), size=10)
+    set_run_font(date.add_run("Cập nhật ngày 29 tháng 11 năm 2026"), size=10)
 
     intro = doc.add_paragraph()
     intro.paragraph_format.space_after = Pt(12)

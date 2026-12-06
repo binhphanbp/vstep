@@ -9,7 +9,13 @@ import {
   Target,
 } from "lucide-react";
 import { useStudy } from "./study-provider";
-import { daysUntil, todayPlan, skillStats } from "@/lib/learning";
+import {
+  dayLabel,
+  daysUntil,
+  hasSatTimedExam,
+  todayPlan,
+  skillStats,
+} from "@/lib/learning";
 import { useNow } from "@/lib/use-now";
 import { lessons } from "@/lib/content";
 export function JourneyPage() {
@@ -52,17 +58,17 @@ export function JourneyPage() {
     {
       title: "Tập nhịp thi và nhìn lại",
       description:
-        "Chọn buổi rút gọn hoặc đề đủ cấu trúc để luyện phân bổ thời gian, rồi xem lại các câu cần ôn. Đối chiếu hướng dẫn đơn vị thi trước khi đăng ký.",
-      done: state.attempts.some((a) => a.id.startsWith("exam:")),
-      href: "/exam",
-      action: "Vào phòng luyện có giờ",
+        "Chọn buổi rút gọn, đề tự biên soạn hoặc đề trong Kho đề luyện để rèn phân bổ thời gian, rồi xem lại các câu cần ôn. Đối chiếu hướng dẫn đơn vị thi trước khi đăng ký.",
+      done: hasSatTimedExam(state),
+      href: "/papers",
+      action: "Vào kho đề & phòng thi",
     },
   ];
   return (
     <div className="page">
       <div className="page-heading">
         <div>
-          <div className="eyebrow">
+          <div className="eyebrow" lang="en">
             <Route size={15} />
             YOUR OWN PACE
           </div>
@@ -106,7 +112,7 @@ export function JourneyPage() {
             </section>
           ))}
         </div>
-        <aside className="stack">
+        <aside className="stack" aria-label="Mốc hẹn và gợi ý">
           <section className="panel">
             <div className="section-title">
               <CalendarDays size={20} />
@@ -123,7 +129,7 @@ export function JourneyPage() {
               {days === null
                 ? "Bạn vẫn có thể học ngay khi chưa có lịch thi."
                 : days >= 0
-                  ? `Đến ${new Date(`${state.profile.examDate}T12:00:00+07:00`).toLocaleDateString("vi-VN")}. Mục tiêu là kế hoạch cá nhân, không phải xác nhận lịch từ trường.`
+                  ? `Đến ${dayLabel(`${state.profile.examDate}T12:00:00+07:00`)}. Mục tiêu là kế hoạch cá nhân, không phải xác nhận lịch từ trường.`
                   : "Ngày dự kiến đã qua. Bạn có thể đặt mốc mới hoặc để trống."}
             </p>
             <Link className="text-link" href="/guide" style={{ marginTop: 15 }}>
@@ -157,7 +163,7 @@ export function JourneyPage() {
           <section className="vocab-teaser">
             <h2>Hôm nay, bắt đầu từ đây.</h2>
             <p>
-              {plan.lessons[0].title}
+              <span lang="en">{plan.lessons[0].title}</span>
               <br />
               {plan.lessons[0].minutes} phút · Gợi ý theo kỹ năng ưu tiên, chủ
               đề yêu thích và bài chưa học.

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Headphones } from "lucide-react";
+import { ChevronLeft, ChevronRight, Flag, Headphones } from "lucide-react";
 import {
   Fragment,
   useCallback,
@@ -13,9 +13,11 @@ import {
   LISTENING_READ_SECONDS,
   SPEAKING_PARTS,
   isFinalStage,
+  isPaperFlagged,
   paperAnswered,
   paperStageTotal,
   readingPalette,
+  togglePaperFlag,
   type Paper,
   type PaperSlot,
 } from "@/lib/papers";
@@ -77,6 +79,12 @@ function beep(milliseconds = 250, frequency = 880) {
   try {
     const context = audioContext();
     if (!context) return;
+    let closed = false;
+    const safeClose = () => {
+      if (closed) return;
+      closed = true;
+      void context.close().catch(() => {});
+    };
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     gain.gain.value = 0.15;
@@ -84,38 +92,60 @@ function beep(milliseconds = 250, frequency = 880) {
     oscillator.connect(gain).connect(context.destination);
     oscillator.start();
     oscillator.stop(context.currentTime + milliseconds / 1000);
-    oscillator.onended = () => void context.close();
+    oscillator.onended = safeClose;
+    window.setTimeout(safeClose, milliseconds + 300);
   } catch {
     // A silent device must not stop the exam from running.
   }
 }
 
 /** Opens the microphone for `seconds` and reports the loudest moment. */
-async function micPeak(seconds = 3): Promise<number> {
+async function micPeak(seconds = 3, signal?: AbortSignal): Promise<number> {
   const media = await navigator.mediaDevices.getUserMedia({ audio: true });
+  if (signal?.aborted) {
+    media.getTracks().forEach((track) => track.stop());
+    return 0;
+  }
   const context = audioContext();
   if (!context) {
     media.getTracks().forEach((track) => track.stop());
     return 0;
   }
-  const analyser = context.createAnalyser();
-  context.createMediaStreamSource(media).connect(analyser);
-  const samples = new Uint8Array(analyser.fftSize);
-  let peak = 0;
-  const started = Date.now();
-  await new Promise<void>((resolve) => {
-    const read = () => {
-      analyser.getByteTimeDomainData(samples);
-      for (const value of samples)
-        peak = Math.max(peak, Math.abs(value - 128) / 128);
-      if (Date.now() - started >= seconds * 1000) resolve();
-      else requestAnimationFrame(read);
-    };
-    read();
-  });
-  media.getTracks().forEach((track) => track.stop());
-  void context.close();
-  return peak;
+  try {
+    const analyser = context.createAnalyser();
+    context.createMediaStreamSource(media).connect(analyser);
+    const samples = new Uint8Array(analyser.fftSize);
+    let peak = 0;
+    const started = Date.now();
+    await new Promise<void>((resolve) => {
+      let frame = 0;
+      const onAbort = () => {
+        window.cancelAnimationFrame(frame);
+        resolve();
+      };
+      signal?.addEventListener("abort", onAbort, { once: true });
+      const read = () => {
+        if (signal?.aborted) {
+          resolve();
+          return;
+        }
+        analyser.getByteTimeDomainData(samples);
+        for (const value of samples)
+          peak = Math.max(peak, Math.abs(value - 128) / 128);
+        if (Date.now() - started >= seconds * 1000) {
+          signal?.removeEventListener("abort", onAbort);
+          resolve();
+        } else {
+          frame = requestAnimationFrame(read);
+        }
+      };
+      read();
+    });
+    return peak;
+  } finally {
+    media.getTracks().forEach((track) => track.stop());
+    void context.close().catch(() => {});
+  }
 }
 
 export function ExamCheckIn({
@@ -141,12 +171,19 @@ export function ExamCheckIn({
   const [mic, setMic] = useState<"idle" | "testing" | "ok" | "quiet" | "error">(
     "idle",
   );
+  const micAbort = useRef<AbortController | null>(null);
+  useEffect(() => () => micAbort.current?.abort(), []);
   async function testMic() {
+    micAbort.current?.abort();
+    const controller = new AbortController();
+    micAbort.current = controller;
     setMic("testing");
     try {
-      setMic((await micPeak()) > 0.04 ? "ok" : "quiet");
+      const peak = await micPeak(3, controller.signal);
+      if (controller.signal.aborted) return;
+      setMic(peak > 0.04 ? "ok" : "quiet");
     } catch {
-      setMic("error");
+      if (!controller.signal.aborted) setMic("error");
     }
   }
   return (
@@ -279,10 +316,11 @@ function Question({
   run: PaperRun;
   edit: Edit;
 }) {
+  const flagged = isPaperFlagged(run, item.id);
   return (
-    <fieldset className="paper-question" id={`q-${item.id}`}>
+    <fieldset className="paper-question has-flag" id={`q-${item.id}`}>
       <legend>
-        {item.number}. {item.text}
+        {item.number}. <span lang="en">{item.text}</span>
       </legend>
       {item.options.map((option, index) => (
         <label className="paper-option" key={index}>
@@ -298,10 +336,20 @@ function Question({
             }
           />
           <span>
-            {"ABCD"[index]}. {option.text}
+            {"ABCD"[index]}. <span lang="en">{option.text}</span>
           </span>
         </label>
       ))}
+      <button
+        type="button"
+        className={`flag-toggle ${flagged ? "on" : ""}`}
+        aria-pressed={flagged}
+        aria-label={`Đánh dấu xem lại câu ${item.number}`}
+        onClick={() => edit((current) => togglePaperFlag(current, item.id))}
+      >
+        <Flag size={12} aria-hidden />
+        {flagged ? "Đã đánh dấu" : "Xem lại"}
+      </button>
     </fieldset>
   );
 }
@@ -570,28 +618,35 @@ function ReadingRoom({
               </span>
               {palette
                 .filter((cell) => cell.slotIndex === slotIndex)
-                .map(({ item }) => (
-                  <button
-                    type="button"
-                    key={item.id}
-                    className={
-                      run.answers[item.id] !== undefined ? "answered" : ""
-                    }
-                    aria-label={`Câu ${item.number}${run.answers[item.id] !== undefined ? ", đã trả lời" : ""}`}
-                    onClick={() => {
-                      go(slotIndex);
-                      window.setTimeout(
-                        () =>
-                          document
-                            .getElementById(`q-${item.id}`)
-                            ?.scrollIntoView({ block: "center" }),
-                        30,
-                      );
-                    }}
-                  >
-                    {item.number}
-                  </button>
-                ))}
+                .map(({ item }) => {
+                  const answeredItem = run.answers[item.id] !== undefined;
+                  const flaggedItem = isPaperFlagged(run, item.id);
+                  return (
+                    <button
+                      type="button"
+                      key={item.id}
+                      className={[
+                        answeredItem ? "answered" : "",
+                        flaggedItem ? "flagged" : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                      aria-label={`Câu ${item.number}${answeredItem ? ", đã trả lời" : ""}${flaggedItem ? ", đánh dấu xem lại" : ""}`}
+                      onClick={() => {
+                        go(slotIndex);
+                        window.setTimeout(
+                          () =>
+                            document
+                              .getElementById(`q-${item.id}`)
+                              ?.scrollIntoView({ block: "center" }),
+                          30,
+                        );
+                      }}
+                    >
+                      {item.number}
+                    </button>
+                  );
+                })}
             </div>
           ))}
         </nav>
@@ -658,6 +713,7 @@ function WritingRoom({
               <textarea
                 className="writing-area exam-writing"
                 aria-label={`Bài viết ${slot.part}`}
+                lang="en"
                 value={text}
                 maxLength={30000}
                 spellCheck={false}
@@ -743,9 +799,10 @@ function useCapture(id: string) {
           ...(type ? { mimeType: type } : {}),
           audioBitsPerSecond: SPEECH_BITS_PER_SECOND,
         });
-        chunks.current = [];
+        const localChunks: Blob[] = [];
+        chunks.current = localChunks;
         next.ondataavailable = (event) => {
-          if (event.data.size) chunks.current.push(event.data);
+          if (event.data.size) localChunks.push(event.data);
         };
         // A take that stops on its own (microphone unplugged or taken by another
         // app) is not one that finish() stopped, and finish() clears the ref first.
@@ -770,8 +827,10 @@ function useCapture(id: string) {
     generation.current++;
     const active = recorder.current;
     const media = stream.current;
+    const recordedChunks = chunks.current;
     recorder.current = null;
     stream.current = null;
+    chunks.current = [];
     if (!active) {
       media?.getTracks().forEach((track) => track.stop());
       return Promise.resolve(false);
@@ -779,7 +838,7 @@ function useCapture(id: string) {
     // Whatever was recorded is kept, including a take that stopped by itself.
     const keep = async () => {
       media?.getTracks().forEach((track) => track.stop());
-      const blob = new Blob(chunks.current, { type: active.mimeType });
+      const blob = new Blob(recordedChunks, { type: active.mimeType });
       if (!blob.size) return false;
       try {
         await saveRecording(id, blob);

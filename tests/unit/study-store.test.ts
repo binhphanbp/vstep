@@ -111,6 +111,7 @@ it("preserves data that becomes corrupt while the app is open", async () => {
   }));
   expect(values.get("may-study-v1")).toBe("corrupt-external-data");
   expect(store.getSnapshot().storageError).toBeTruthy();
+  expect(store.getSnapshot().storageCorrupt).toBe(true);
   expect(store.getSnapshot().state.profile.name).toBe("New name");
   stop();
 });
@@ -137,6 +138,8 @@ it("recovers from unreadable storage when another tab saves valid data", async (
     state: restored,
     ready: true,
     storageError: "",
+    storageCorrupt: false,
+    recoveryBackups: [],
   });
   store.updateStudy((state) => ({
     ...state,
@@ -146,6 +149,39 @@ it("recovers from unreadable storage when another tab saves valid data", async (
     a: "restored in the other tab",
     b: "saved after recovery",
   });
+  stop();
+});
+it("keeps an exportable copy of unsaved edits when another tab repairs storage", async () => {
+  const initial = freshState();
+  saveFromAnotherTab(JSON.stringify(initial));
+  const store = await import("../../src/lib/study-store");
+  const stop = store.subscribe(() => {});
+  saveFromAnotherTab("corrupt");
+  store.updateStudy((state) => ({
+    ...state,
+    drafts: { ...state.drafts, a: "only in this tab" },
+  }));
+
+  const restored = { ...initial, drafts: { b: "from the restored copy" } };
+  const raw = JSON.stringify(restored);
+  saveFromAnotherTab(raw);
+
+  expect(store.getSnapshot()).toMatchObject({
+    state: restored,
+    storageCorrupt: false,
+    storageError: "",
+    recoveryBackups: [{ drafts: { a: "only in this tab" } }],
+  });
+  expect(values.get("may-study-v1")).toBe(raw);
+  store.updateStudy((state) => ({
+    ...state,
+    drafts: { ...state.drafts, c: "saved in the repaired profile" },
+  }));
+  expect(JSON.parse(values.get("may-study-v1")!).drafts).toEqual({
+    b: "from the restored copy",
+    c: "saved in the repaired profile",
+  });
+  expect(store.getSnapshot().recoveryBackups).toHaveLength(1);
   stop();
 });
 it("restoring an older backup advances the current local revision", async () => {
@@ -182,8 +218,20 @@ it("does not lose in-memory data when storage is full and restore fails", async 
   saveFromAnotherTab(JSON.stringify(newer));
   expect(store.getSnapshot().state.profile.name).toBe("Keep me");
   expect(store.getSnapshot().storageError).toBeTruthy();
+  expect(store.getSnapshot().storageCorrupt).toBe(false);
   expect(() => store.replaceStudy(freshState())).toThrow();
   expect(store.getSnapshot().state.profile.name).toBe("Keep me");
+  // Once space returns, the next mutation succeeds and clears the quota warning.
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+  });
+  store.updateStudy((s) => ({
+    ...s,
+    profile: { ...s.profile, name: "Saved again" },
+  }));
+  expect(store.getSnapshot().storageError).toBe("");
+  expect(store.getSnapshot().state.profile.name).toBe("Saved again");
   stop();
 });
 

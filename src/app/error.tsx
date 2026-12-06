@@ -1,10 +1,17 @@
 "use client";
+import { useEffect } from "react";
+import { recordError } from "@/lib/error-log";
+
 export default function ErrorPage({
+  error,
   reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  useEffect(() => {
+    recordError(error?.message || "render-error", "error-boundary");
+  }, [error]);
   return (
     <div className="page">
       <div className="empty-state">

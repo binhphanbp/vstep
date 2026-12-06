@@ -1,5 +1,10 @@
 import { test, expect } from "@playwright/test";
-import { freshState } from "../../src/lib/learning";
+import {
+  freshState,
+  getExamStages,
+  recordAttempt,
+} from "../../src/lib/learning";
+import { allLessons } from "../../src/lib/full-exam-content";
 test("full exam navigates all materials and restores both writing tasks", async ({
   page,
 }) => {
@@ -186,4 +191,108 @@ test("a short microphone test does not stay as the time filed for the Speaking p
   await expect.poll(async () => (await seconds())[0]).toBeGreaterThanOrEqual(4);
   // Still one attempt for the part, not one per take.
   expect(await seconds()).toHaveLength(1);
+});
+
+test("finished full exam 02 splits Listening and Reading scores, filters missed items, and unlocks AI grading on Task 1", async ({
+  page,
+}) => {
+  const stages = getExamStages("full2");
+  const listenLesson = allLessons.find((l) => l.id === stages[0].lessonIds[0])!;
+  const readLesson = allLessons.find((l) => l.id === stages[1].lessonIds[0])!;
+  const task1Id = stages[2].lessonIds[0];
+  const examId = "full2-review";
+
+  let state = freshState();
+  const listenAnswers = Object.fromEntries(
+    listenLesson.questions.map((q) => [q.id, q.answer]),
+  );
+  const readAnswers = {
+    [readLesson.questions[0].id]: readLesson.questions[0].answer,
+    [readLesson.questions[1].id]: (readLesson.questions[1].answer + 1) % 4,
+  };
+  state = recordAttempt(state, {
+    id: `exam:${examId}:${listenLesson.id}`,
+    lessonId: listenLesson.id,
+    skill: "listening",
+    date: new Date().toISOString(),
+    answers: listenAnswers,
+    correct: listenLesson.questions.length,
+    total: listenLesson.questions.length,
+    seconds: 180,
+  });
+  state = recordAttempt(state, {
+    id: `exam:${examId}:${readLesson.id}`,
+    lessonId: readLesson.id,
+    skill: "reading",
+    date: new Date().toISOString(),
+    answers: readAnswers,
+    correct: 1,
+    total: readLesson.questions.length,
+    seconds: 600,
+  });
+  state = recordAttempt(state, {
+    id: `exam:${examId}:${task1Id}`,
+    lessonId: task1Id,
+    skill: "writing",
+    date: new Date().toISOString(),
+    answers: {},
+    correct: 0,
+    total: 0,
+    text: "Dear Coordinator, I am writing to share my suggestions for the upcoming community library event next month.",
+    seconds: 900,
+  });
+  state.exam = {
+    id: examId,
+    mode: "full2",
+    startedAt: Date.now() - 3600_000,
+    deadline: Date.now(),
+    stage: 3,
+    answers: { ...listenAnswers, ...readAnswers },
+    writing:
+      "Dear Coordinator, I am writing to share my suggestions for the upcoming community library event next month.",
+    finished: true,
+  };
+
+  await page.route("**/api/grade/status", (route) =>
+    route.fulfill({ json: { available: true } }),
+  );
+  await page.goto("/offline");
+  await page.evaluate(
+    (s) => localStorage.setItem("may-study-v1", JSON.stringify(s)),
+    state,
+  );
+  await page.goto("/exam");
+
+  await expect(page.locator(".stat-card")).toHaveCount(3);
+  await expect(page.locator(".stat-card").nth(0)).toContainText(
+    `${listenLesson.questions.length}/${listenLesson.questions.length}`,
+  );
+  await expect(page.locator(".stat-card").nth(1)).toContainText(
+    `1/${readLesson.questions.length}`,
+  );
+
+  // Exam 02 Task 1 now has approved requirements and renders the AI grade button.
+  await expect(
+    page.getByRole("heading", { name: "Chấm bài email bằng AI" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Chấm bài viết này" }),
+  ).toBeVisible();
+
+  // Fully correct listening section disappears when filtering missed items only.
+  await expect(page.getByText(listenLesson.title)).toBeVisible();
+  await page.getByRole("button", { name: /^Chỉ câu sai và bỏ trống/ }).click();
+  await expect(page.getByText(listenLesson.title)).toHaveCount(0);
+
+  const readDetails = page
+    .locator("details")
+    .filter({ hasText: readLesson.title })
+    .first();
+  await expect(readDetails.locator("> summary")).toContainText(
+    `1/${readLesson.questions.length} đúng`,
+  );
+  await readDetails.locator("> summary").click();
+  await expect(readDetails.locator("> fieldset")).toHaveCount(
+    readLesson.questions.length - 1,
+  );
 });
