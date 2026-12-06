@@ -1,9 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   freshState,
+  personalizeLegacyState,
   type ExamSession,
   type StudyState,
 } from "../../src/lib/learning";
+import { STATE_REV } from "../../src/lib/recovery";
 
 const key = "may-study-v1";
 
@@ -20,8 +22,10 @@ async function openStaleExam(page: Page, exam: Partial<ExamSession>) {
     );
   }, key);
   const other = await page.context().newPage();
-  await other.goto("/exam");
+  // Use a same-origin document without the app's autosaves for storage writes.
+  await other.goto("/robots.txt");
   const state = freshState();
+  state.rev = STATE_REV;
   const now = Date.now();
   state.exam = {
     id: "shown-exam",
@@ -36,7 +40,7 @@ async function openStaleExam(page: Page, exam: Partial<ExamSession>) {
   };
   await other.evaluate(
     ({ key, state }) => localStorage.setItem(key, JSON.stringify(state)),
-    { key, state },
+    { key, state: personalizeLegacyState(state) },
   );
   await page.goto("/exam");
   return other;
@@ -70,7 +74,7 @@ test("a stale exam summary cannot clear a new sitting started in another tab", a
   const other = await openStaleExam(page, { stage: 3, finished: true });
   const prepare = page.getByRole("button", { name: "Chuẩn bị lượt mới" });
   await expect(prepare).toBeVisible();
-  await other.reload();
+  await other.goto("/exam");
   await other.getByRole("button", { name: "Chuẩn bị lượt mới" }).click();
   expect(JSON.parse(await savedStudy(other)).exam).toBeNull();
   await other.getByRole("checkbox").check();
