@@ -37,6 +37,92 @@ const firstRun = (paper: Paper): PaperRun => ({
   spoken: [],
 });
 
+describe("forced paper submission", () => {
+  const paper = papers[0];
+
+  it("starts only the next section with its full duration on early submission", () => {
+    const run = firstRun(paper);
+    const now = run.startedAt + 25 * 60_000;
+    const next = advancePaperRun(run, paper, now, true);
+
+    expect(next.stage).toBe(1);
+    expect(next.deadline).toBe(now + 60 * 60_000);
+    expect(next.stageEnds).toEqual([now]);
+  });
+
+  it("keeps the next deadline when the first section has expired", () => {
+    const run = firstRun(paper);
+    const next = advancePaperRun(run, paper, run.deadline + 5 * 60_000, true);
+
+    expect(next).toMatchObject({
+      stage: 1,
+      deadline: run.deadline + 60 * 60_000,
+      stageEnds: [run.deadline],
+    });
+    expect(next.finishedAt).toBeUndefined();
+  });
+
+  it("closes two expired sections and keeps the third deadline", () => {
+    const run = firstRun(paper);
+    const readingDeadline = run.deadline + 60 * 60_000;
+    const next = advancePaperRun(
+      run,
+      paper,
+      readingDeadline + 5 * 60_000,
+      true,
+    );
+
+    expect(next).toMatchObject({
+      stage: 2,
+      deadline: readingDeadline + 60 * 60_000,
+      stageEnds: [run.deadline, readingDeadline],
+    });
+    expect(next.finishedAt).toBeUndefined();
+  });
+
+  it("finishes at the scheduled end when all sections have expired", () => {
+    const run = firstRun(paper);
+    const next = advancePaperRun(
+      run,
+      paper,
+      run.startedAt + 5 * 60 * 60_000,
+      true,
+    );
+    const scheduledEnds = [40, 100, 160, 172].map(
+      (minutes) => run.startedAt + minutes * 60_000,
+    );
+
+    expect(next.stage).toBe(3);
+    expect(next.deadline).toBe(scheduledEnds[3]);
+    expect(next.stageEnds).toEqual(scheduledEnds);
+    expect(next.finishedAt).toBe(new Date(scheduledEnds[3]).toISOString());
+    expect(stageMinutes(next, paper).map(({ minutes }) => minutes)).toEqual([
+      40, 60, 60, 12,
+    ]);
+  });
+
+  it("caps the review time for a saved sitting with an extended deadline", () => {
+    const run = firstRun(paper);
+    const stageEnds = [40, 340, 390, 402].map(
+      (minutes) => run.startedAt + minutes * 60_000,
+    );
+    const saved = {
+      ...run,
+      stage: 3,
+      deadline: stageEnds[3],
+      stageEnds,
+      finishedAt: new Date(stageEnds[3]).toISOString(),
+    };
+
+    expect(stageMinutes(saved, paper)).toEqual([
+      { stage: 0, minutes: 40 },
+      { stage: 1, minutes: 60 },
+      { stage: 2, minutes: 50 },
+      { stage: 3, minutes: 12 },
+    ]);
+  });
+});
+
 describe("imported exam papers", () => {
   it("contains five distinct complete four-skill papers and every local audio", () => {
     expect(papers.map((paper) => paper.id)).toEqual([
@@ -224,11 +310,11 @@ describe("imported exam papers", () => {
     const early = advancePaperRun(reading, paper, start + 25 * 60_000, true);
     expect(early.finishedAt).toBe(new Date(start + 25 * 60_000).toISOString());
     expect(early.stage).toBe(1);
-    expect(stageMinutes(early)).toEqual([{ stage: 1, minutes: 25 }]);
+    expect(stageMinutes(early, paper)).toEqual([{ stage: 1, minutes: 25 }]);
     // Left open long after time ran out: closed at the deadline, not later.
     const late = advancePaperRun(reading, paper, start + 5 * 60 * 60_000);
     expect(late.stageEnds).toEqual([reading.deadline]);
-    expect(stageMinutes(late)).toEqual([{ stage: 1, minutes: 60 }]);
+    expect(stageMinutes(late, paper)).toEqual([{ stage: 1, minutes: 60 }]);
 
     // A whole paper that ran out of time twice logs both closings.
     const whole = firstRun(paper);
@@ -239,9 +325,11 @@ describe("imported exam papers", () => {
       whole.deadline,
       whole.deadline + 60 * 60_000,
     ]);
-    expect(stageMinutes(two).map((entry) => entry.minutes)).toEqual([40, 60]);
+    expect(stageMinutes(two, paper).map((entry) => entry.minutes)).toEqual([
+      40, 60,
+    ]);
     // Sittings saved before the log existed simply have no timings.
-    expect(stageMinutes({ ...two, stageEnds: undefined })).toEqual([]);
+    expect(stageMinutes({ ...two, stageEnds: undefined }, paper)).toEqual([]);
 
     const state = {
       ...freshState(),
@@ -298,10 +386,10 @@ describe("imported exam papers", () => {
     const next = advancePaperRun(legacy, paper, legacy.deadline + 1000);
     expect(next.stage).toBe(2);
     // Better no timings than "Nghe: 100 phút" for what was Reading.
-    expect(stageMinutes(next)).toEqual([]);
+    expect(stageMinutes(next, paper)).toEqual([]);
     const done = advancePaperRun(next, paper, next.deadline + 60 * 60_000);
     expect(done.finishedAt).toBeDefined();
-    expect(stageMinutes(done)).toEqual([]);
+    expect(stageMinutes(done, paper)).toEqual([]);
     // A complete log still shows every section.
     const whole = advancePaperRun(
       firstRun(paper),
@@ -309,7 +397,7 @@ describe("imported exam papers", () => {
       1000 + 172 * 60_000 + 1000,
     );
     expect(whole.finishedAt).toBeDefined();
-    expect(stageMinutes(whole).map((entry) => entry.stage)).toEqual([
+    expect(stageMinutes(whole, paper).map((entry) => entry.stage)).toEqual([
       0, 1, 2, 3,
     ]);
   });

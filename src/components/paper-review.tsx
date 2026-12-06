@@ -408,7 +408,7 @@ export function PaperReview({
   const scores = paperScore(paper, run).filter((_, stage) =>
     stages.includes(stage),
   );
-  const timing = stageMinutes(run);
+  const timing = stageMinutes(run, paper);
   const missed: RetryEntry[] = graded
     ? objective.flatMap((stage) =>
         paper.sections[stage].slots.flatMap((slot) =>

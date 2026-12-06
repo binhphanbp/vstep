@@ -98,9 +98,10 @@ export function isFinalStage(run: Pick<PaperRun, "only" | "stage">) {
 
 /**
  * Minutes used on each section of a finished sitting, from the times its
- * sections closed. Sittings saved before the log existed have none.
+ * sections closed. Cap timings from older sittings that received extra time.
+ * Sittings saved before the log existed have none.
  */
-export function stageMinutes(run: PaperRun) {
+export function stageMinutes(run: PaperRun, paper: Paper) {
   const ends = run.stageEnds ?? [];
   // A log that stops short of the sections sat cannot be lined up with them.
   if (run.finishedAt && ends.length !== runStages(run).length) return [];
@@ -109,7 +110,11 @@ export function stageMinutes(run: PaperRun) {
       const end = ends[index];
       if (end === undefined) return undefined;
       const start = index ? ends[index - 1] : run.startedAt;
-      return { stage, minutes: Math.max(0, (end - start) / 60_000) };
+      const minutes = (end - start) / 60_000;
+      return {
+        stage,
+        minutes: Math.max(0, Math.min(minutes, paper.sections[stage].minutes)),
+      };
     })
     .filter((entry) => entry !== undefined);
 }
@@ -174,14 +179,13 @@ export function advancePaperRun(
       next.finishedAt = new Date(closed).toISOString();
       break;
     }
-    const base = force ? now : next.deadline;
     next = {
       ...next,
       stage: next.stage + 1,
       material: 0,
-      deadline: base + paper.sections[next.stage + 1].minutes * 60_000,
+      deadline: closed + paper.sections[next.stage + 1].minutes * 60_000,
     };
-    if (force) break;
+    force = false;
   }
   return next;
 }
