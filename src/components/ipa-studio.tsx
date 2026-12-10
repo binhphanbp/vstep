@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeftRight,
+  ArrowUp,
   ArrowUpRight,
   AudioLines,
   BookOpen,
@@ -158,6 +159,7 @@ export function IpaStudio() {
 
   // Animation loop refs
   const rafRef = useRef<number | null>(null);
+  const chartColRef = useRef<HTMLDivElement>(null);
   const detailPanelRef = useRef<HTMLElement>(null);
 
   const masteredSet = useMemo(() => new Set(masteredIds), [masteredIds]);
@@ -349,7 +351,7 @@ export function IpaStudio() {
   );
 
   const selectPhoneme = useCallback(
-    (next: IpaPhoneme, autoPlay = true) => {
+    (next: IpaPhoneme, autoPlay = true, scrollOnMobile = false) => {
       setSelectedId(next.id);
       clearMic();
       if (autoPlay) {
@@ -357,6 +359,18 @@ export function IpaStudio() {
       } else {
         stopAnimation();
         setAnimProgress(0.54);
+      }
+      if (
+        scrollOnMobile &&
+        typeof window !== "undefined" &&
+        window.matchMedia("(max-width: 979px)").matches
+      ) {
+        window.requestAnimationFrame(() => {
+          detailPanelRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+          });
+        });
       }
     },
     [clearMic, playPhonemeDemo, stopAnimation],
@@ -654,7 +668,7 @@ export function IpaStudio() {
         aria-label={`Âm /${item.symbol}/ như trong ${item.anchor.word} (${item.anchor.meaning})${
           item.voiced ? ", hữu thanh" : ", vô thanh"
         }${mastered ? ", đã vững" : ""}`}
-        onClick={() => selectPhoneme(item, true)}
+        onClick={() => selectPhoneme(item, true, true)}
       >
         {mastered ? (
           <span
@@ -765,7 +779,7 @@ export function IpaStudio() {
           aria-labelledby="ipa-tab-chart"
           className="ipa-studio-layout"
         >
-          <div className="ipa-chart-col">
+          <div ref={chartColRef} className="ipa-chart-col">
             <div className="ipa-chart-toolbar">
               <div className="ipa-filter-group">
                 <button
@@ -895,6 +909,19 @@ export function IpaStudio() {
                 </div>
               </div>
               <div className="ipa-detail-tools">
+                <button
+                  type="button"
+                  className="ipa-back-to-chart"
+                  onClick={() => {
+                    chartColRef.current?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "start",
+                    });
+                  }}
+                >
+                  <ArrowUp size={13} />
+                  Chọn âm khác
+                </button>
                 <div
                   className="ipa-step-nav"
                   aria-label="Chuyển nhanh giữa các âm"
@@ -1272,16 +1299,48 @@ export function IpaStudio() {
             >
               <div className="ipa-group-head">
                 <h2>Thử tai: Nghe &amp; phân biệt</h2>
-                {quiz && quiz.totalCount > 0 && (
-                  <span className="pill">
-                    Đúng {quiz.correctCount}/{quiz.totalCount}
-                  </span>
-                )}
+                <div className="ipa-quiz-head-right">
+                  {quiz && quiz.totalCount > 0 && (
+                    <>
+                      <span className="pill">
+                        Đúng {quiz.correctCount}/{quiz.totalCount}
+                      </span>
+                      <button
+                        type="button"
+                        className="ipa-mini-reset"
+                        onClick={() => setQuiz(null)}
+                      >
+                        Đặt lại
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
               <p className="help-copy">
                 Mây sẽ chọn ngẫu nhiên 1 trong 2 từ của cặp âm này. Gùa nghe kỹ
                 độ dài, hơi gió và độ rung rồi chọn từ vừa nghe nhé.
               </p>
+
+              <div className="ipa-quiz-speed-row">
+                <span>Tốc độ đọc:</span>
+                <div
+                  className="ipa-speed-group"
+                  role="group"
+                  aria-label="Tốc độ đọc bài nghe cặp âm"
+                >
+                  {([0.5, 0.75, 1] as const).map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={`ipa-speed-btn ${speed === value ? "active" : ""}`}
+                      aria-pressed={speed === value}
+                      onClick={() => setSpeed(value)}
+                    >
+                      {value}x
+                    </button>
+                  ))}
+                </div>
+              </div>
 
               {!quiz || !currentQuizPair || !currentQuizTarget ? (
                 <div className="ipa-quiz-start">
@@ -1476,7 +1535,7 @@ export function IpaStudio() {
                   onClick={() => speakText(sentence.trim(), 0.75)}
                 >
                   <Volume2 size={15} />
-                  Đọc chậm cả câu (0.75x)
+                  Đọc chậm 0.75x
                 </button>
                 <button
                   type="button"
@@ -1485,7 +1544,7 @@ export function IpaStudio() {
                   onClick={() => speakText(sentence.trim(), 1)}
                 >
                   <Play size={14} />
-                  Đọc tự nhiên (1x)
+                  Đọc tự nhiên 1x
                 </button>
                 <button
                   type="button"

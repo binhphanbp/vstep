@@ -12,6 +12,7 @@ import {
   inflectWordIpa,
   mouthPostureBadge,
   nextMinimalPairTurn,
+  normalizeRpIpa,
   parseIpaSymbols,
   resolveWordPronunciation,
   vocabularyMatchingPhoneme,
@@ -157,6 +158,15 @@ describe("44-phoneme British IPA dataset and helpers", () => {
     );
     expect(inflectWordIpa("cheaper", "cheap", "/tʃiːp/").ipa).toBe("/tʃiːpə/");
     expect(inflectWordIpa("fastest", "fast", "/fɑːst/").ipa).toBe("/fɑːstɪst/");
+    // Normalize StarDict IPA stress & symbols to Oxford/Cambridge RP
+    expect(normalizeRpIpa("/θˈɪŋk/")).toBe("/θɪŋk/");
+    expect(normalizeRpIpa("/frˈɛʃ/")).toBe("/freʃ/");
+    expect(normalizeRpIpa("/kˈɒfi/")).toBe("/ˈkɒfi/");
+    expect(normalizeRpIpa("/rɪlˈæks/")).toBe("/rɪˈlæks/");
+    expect(normalizeRpIpa("/ɪmˈpruːv/")).toBe("/ɪmˈpruːv/");
+    expect(normalizeRpIpa("/wˈɜːkt/")).toBe("/wɜːkt/");
+    expect(normalizeRpIpa("/frˈɛndz/")).toBe("/frendz/");
+    expect(normalizeRpIpa("/ˈlɪtl/")).toBe("/ˈlɪtl/");
   });
 
   it("resolves common function words, irregulars, and contractions cleanly while skipping punctuation", async () => {

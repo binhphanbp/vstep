@@ -3576,6 +3576,52 @@ function stripSlashes(ipa: string): string {
 }
 
 /**
+ * Normalizes raw StarDict/dictionary IPA strings into crisp Oxford/Cambridge RP
+ * matching our 44 chart tiles:
+ * - maps `ɛ` -> `e`, `:` -> `ː`, `ʤ` -> `dʒ`, `ʧ` -> `tʃ`, `ɫ` -> `l`, `ɝ` -> `ɜː`, `oʊ` -> `əʊ`
+ * - repositions StarDict's pre-vowel stress mark (`θˈɪŋk`, `kˈɒfi`, `rɪlˈæks`)
+ *   before the syllable onset (`ˈθɪŋk`, `ˈkɒfi`, `rɪˈlæks`)
+ * - drops redundant primary stress marks on single-syllable words (`ˈθɪŋk` -> `θɪŋk`).
+ */
+export function normalizeRpIpa(rawIpa: string): string {
+  let core = stripSlashes(rawIpa);
+  if (!core) return "";
+
+  core = core
+    .replaceAll(":", "ː")
+    .replaceAll("ʤ", "dʒ")
+    .replaceAll("ʧ", "tʃ")
+    .replaceAll("ɫ", "l")
+    .replaceAll("ɝ", "ɜː")
+    .replaceAll("oʊ", "əʊ")
+    .replaceAll("ɛə", "eə")
+    .replaceAll("ɛ", "e")
+    .replaceAll("g", "ɡ");
+
+  // Fix StarDict stress placed right before the vowel instead of the syllable onset:
+  // 1) Word-initial cluster: `frˈeʃ` -> `ˈfreʃ`, `kˈɒfi` -> `ˈkɒfi`
+  core = core.replace(/^([^aeiouæɑɒɔəɜɪʊʌˈˌ]+)([ˈˌ])/, "$2$1");
+  // 2) Intervocalic single onset consonant: `əbˈaʊt` -> `əˈbaʊt`, `rɪlˈæks` -> `rɪˈlæks`
+  core = core.replace(
+    /([aeiouæɑɒɔəɜɪʊʌː])([pbtdkɡfvθðszʃʒmnŋhlrwj])([ˈˌ])(?=[aeiouæɑɒɔəɜɪʊʌ])/g,
+    "$1$3$2",
+  );
+
+  // Drop redundant primary stress on true monosyllables (preserving syllabic l/n words like `ˈlɪtl`)
+  const vowelNuclei = parseIpaSymbols(core).filter(
+    (item) => item.group !== "consonant",
+  ).length;
+  const endsWithSyllabicConsonant =
+    /[pbtdkɡfvθðszʃʒmnŋ][ln]$/.test(core) &&
+    !/[aeiouæɑɒɔəɜɪʊʌ][ln]$/.test(core);
+  if (vowelNuclei <= 1 && !endsWithSyllabicConsonant) {
+    core = core.replace(/^ˈ/, "");
+  }
+
+  return `/${core}/`;
+}
+
+/**
  * Adjusts a lemmatized base-word IPA to match the surface inflected form
  * (`books`, `gives`, `watches`, `worked`, `played`, `wanted`, `studying`,
  * `cheaper`, `fastest`) following standard British RP phonological rules.
@@ -3707,16 +3753,17 @@ export async function resolveWordPronunciation(
   }
 
   const adjusted = entry.ipa
-    ? inflectWordIpa(clean, entry.word, entry.ipa)
+    ? inflectWordIpa(clean, entry.word, normalizeRpIpa(entry.ipa))
     : { ipa: "" };
+  const finalIpa = adjusted.ipa ? normalizeRpIpa(adjusted.ipa) : "";
 
   return {
     raw,
     clean,
     entry,
-    ipa: adjusted.ipa,
+    ipa: finalIpa,
     meaning: entry.meaning,
     endingHint: adjusted.endingHint,
-    phonemes: adjusted.ipa ? parseIpaSymbols(adjusted.ipa) : [],
+    phonemes: finalIpa ? parseIpaSymbols(finalIpa) : [],
   };
 }
