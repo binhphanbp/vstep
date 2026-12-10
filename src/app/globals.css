@@ -342,14 +342,14 @@ textarea:focus-visible {
 
 /* The side column has to hold its last links (the guide, Settings, the
    profile) on a laptop or a 1080p browser window, not only on a tall monitor.
-   It needs 1070 px as it was drawn; the decorative note shrinks first, then
-   goes, and the spacing tightens, so that it fits from 700 px up. */
-@media (min-width: 801px) and (max-height: 1069px) {
+   With 10 primary nav items it needs ~1120 px as drawn; the decorative note
+   shrinks first, then goes, and the spacing tightens, so it fits from 570 px up. */
+@media (min-width: 801px) and (max-height: 1149px) {
   .brand {
     padding-bottom: 22px;
   }
   .nav-item {
-    padding: 10px 14px;
+    padding: 9.5px 14px;
   }
   .love-note {
     padding: 12px 14px;
@@ -369,7 +369,7 @@ textarea:focus-visible {
     padding: 12px 10px;
   }
 }
-@media (min-width: 801px) and (max-height: 919px) {
+@media (min-width: 801px) and (max-height: 969px) {
   .sidebar {
     padding-top: 22px;
   }
@@ -6329,6 +6329,10 @@ body *::-webkit-scrollbar-thumb:active {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.ipa-heading-meta .pill {
+  white-space: nowrap;
 }
 .ipa-tabs {
   display: flex;
@@ -6456,6 +6460,13 @@ body *::-webkit-scrollbar-thumb:active {
 }
 .ipa-grid-consonants {
   grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+}
+.ipa-grid-consonants .ipa-tile {
+  padding: 10px 3px;
+}
+.ipa-grid-consonants .ipa-tile-word {
+  font-size: 11px;
 }
 .ipa-tile {
   position: relative;
@@ -7213,6 +7224,9 @@ body *::-webkit-scrollbar-thumb:active {
   }
 }
 @media (max-width: 639px) {
+  .ipa-heading-meta .pill {
+    white-space: normal;
+  }
   .ipa-group-card,
   .ipa-detail-col {
     padding: 14px;
