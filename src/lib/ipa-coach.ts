@@ -1,0 +1,1076 @@
+import { IPA_PHONEMES, TRICKY_VI_PHONEMES, type IpaPhoneme } from "./ipa";
+
+export type HandCheckKind = "mirror" | "palm" | "throat" | "nose";
+
+export type PhonemeCoach = {
+  /** Plain, jargon-free Vietnamese analogy answering "nghe gần giống gì?". */
+  viBridge: string;
+  /** 3-second tactile self-check using mirror, hand, throat, or nose. */
+  handCheck: {
+    kind: HandCheckKind;
+    label: string;
+    cue: string;
+  };
+  /** Short everyday VSTEP sentence practicing the sound in natural rhythm. */
+  miniSentence: {
+    text: string;
+    vi: string;
+    focusWords: readonly string[];
+  };
+  /** Common English words recognized when a Vietnamese learner mispronounces this sound. */
+  confusionTraps: readonly string[];
+  /** Kind, concrete physical mouth fix when a trap word is heard. */
+  trapFix: string;
+  /** Acceptable exact homophones for the anchor word in SpeechRecognition. */
+  homophones?: readonly string[];
+};
+
+export type IpaRoadmapStage = {
+  id: string;
+  order: number;
+  title: string;
+  shortTitle: string;
+  subtitle: string;
+  minutes: number;
+  phonemeIds: readonly string[];
+};
+
+export const IPA_ROADMAP_STAGES: readonly IpaRoadmapStage[] = [
+  {
+    id: "stage-1",
+    order: 1,
+    title: "Chặng 1 · Âm gió & lưỡi",
+    shortTitle: "Âm gió & lưỡi",
+    subtitle:
+      "4 âm dễ ‘lột xác’ giọng nói nhất: hết nhầm think/sink, this/dít, she/see, cheap/sheep.",
+    minutes: 5,
+    phonemeIds: ["th-voiceless", "th-voiced", "sh", "tsh"],
+  },
+  {
+    id: "stage-2",
+    order: 2,
+    title: "Chặng 2 · Nguyên âm dài – ngắn",
+    shortTitle: "Dài – ngắn",
+    subtitle:
+      "Tách gọn cặp nguyên âm hay nhầm nghĩa nhất: sheep/ship, pool/pull, bad/bed.",
+    minutes: 5,
+    phonemeIds: ["i-long", "i-short", "u-long", "u-short", "ae"],
+  },
+  {
+    id: "stage-3",
+    order: 3,
+    title: "Chặng 3 · Bật hơi & rung cổ",
+    shortTitle: "Bật hơi & rung",
+    subtitle:
+      "Chạm tay lên cổ và trước miệng để làm chủ âm bật gió /p, t, k/ và âm rung /dʒ, ʒ/.",
+    minutes: 5,
+    phonemeIds: ["p", "t", "k", "dzh", "zh"],
+  },
+  {
+    id: "stage-4",
+    order: 4,
+    title: "Chặng 4 · Lưỡi cong & âm cuối VSTEP",
+    shortTitle: "Âm cuối VSTEP",
+    subtitle:
+      "Giữ rõ âm cuối và phân biệt light/right, work/walk, thin/thing khi nói VSTEP.",
+    minutes: 5,
+    phonemeIds: ["r", "l", "z", "ng", "er-long"],
+  },
+  {
+    id: "stage-5",
+    order: 5,
+    title: "Chặng 5 · Nguyên âm đôi & trọn bộ 44 âm",
+    shortTitle: "Hoàn thiện 44 âm",
+    subtitle:
+      "Lướt mượt 8 nguyên âm đôi và củng cố các âm quen thuộc để đọc tự nhiên cả câu.",
+    minutes: 6,
+    phonemeIds: [
+      "ei",
+      "ai",
+      "ou",
+      "au",
+      "oi",
+      "ia",
+      "ea",
+      "ua",
+      "e-short",
+      "schwa",
+      "uh",
+      "a-long",
+      "o-long",
+      "o-short",
+      "b",
+      "d",
+      "g",
+      "f",
+      "v",
+      "s",
+      "h",
+      "m",
+      "n",
+      "w",
+      "j",
+    ],
+  },
+];
+
+export const PHONEME_COACH: Record<string, PhonemeCoach> = {
+  "i-long": {
+    viBridge:
+      "Giống chữ “i” tiếng Việt nhưng cười kéo khoé miệng ngang và kéo dài gấp đôi.",
+    handCheck: {
+      kind: "mirror",
+      label: "Nhìn gương",
+      cue: "Thấy hai khoé miệng kéo căng sang hai bên như đang cười tươi.",
+    },
+    miniSentence: {
+      text: "Please keep your seat clean.",
+      vi: "Xin hãy giữ chỗ ngồi sạch sẽ.",
+      focusWords: ["Please", "keep", "seat", "clean"],
+    },
+    confusionTraps: ["ship", "chip", "sip", "sit", "fit", "it", "live"],
+    trapFix:
+      "Âm đang hơi ngắn nên nghe gần sang /ɪ/. Gùa cười kéo khoé miệng sang hai bên và giữ dài hơn một nhịp nhé!",
+    homophones: ["sheep"],
+  },
+  "i-short": {
+    viBridge:
+      "Nửa “i” nửa “ê”, đọc thật ngắn và dứt khoát (không kéo dài như “i” tiếng Việt).",
+    handCheck: {
+      kind: "mirror",
+      label: "Thả lỏng môi",
+      cue: "Môi thả lỏng tự nhiên, không cười căng khoé miệng, đọc gọn trong nửa giây.",
+    },
+    miniSentence: {
+      text: "This little trip is quick.",
+      vi: "Chuyến đi nhỏ này rất nhanh.",
+      focusWords: ["This", "little", "trip", "is", "quick"],
+    },
+    confusionTraps: ["sheep", "seat", "cheap", "eat", "leave", "feet"],
+    trapFix:
+      "Âm đang hơi dài và căng nên thành /iː/. Gùa thả lỏng môi, hơi ngả sang “ê” và đọc thật gọn nhé!",
+    homophones: ["ship"],
+  },
+  "u-short": {
+    viBridge: "Giống “u” pha chút “ư”, đọc rất ngắn gọn, môi chỉ hơi nhô nhẹ.",
+    handCheck: {
+      kind: "mirror",
+      label: "Thả lỏng môi",
+      cue: "Môi hơi tròn nhẹ và thả lỏng — không chu nhọn ra phía trước.",
+    },
+    miniSentence: {
+      text: "Look at this good book.",
+      vi: "Hãy nhìn quyển sách hay này.",
+      focusWords: ["Look", "good", "book"],
+    },
+    confusionTraps: ["food", "fool", "pool", "shoot", "boot"],
+    trapFix:
+      "Môi đang hơi chu dài thành /uː/. Gùa thả lỏng môi hơn và ngắt hơi thật gọn nhé!",
+  },
+  "u-long": {
+    viBridge:
+      "Giống chữ “u” tiếng Việt nhưng chu môi thật tròn nhỏ và kéo dài hơi.",
+    handCheck: {
+      kind: "mirror",
+      label: "Chu môi tròn",
+      cue: "Môi chu nhỏ ra phía trước như đang thổi nến và giữ đều hơi.",
+    },
+    miniSentence: {
+      text: "We will choose blue shoes soon.",
+      vi: "Chúng mình sẽ sớm chọn đôi giày xanh.",
+      focusWords: ["choose", "blue", "shoes", "soon"],
+    },
+    confusionTraps: ["should", "foot", "wood", "good", "shot", "shut"],
+    trapFix:
+      "Gùa chu môi tròn nhỏ ra trước rõ hơn và kéo dài luồng hơi thêm nửa nhịp nhé!",
+    homophones: ["shoot", "chute"],
+  },
+  "e-short": {
+    viBridge:
+      "Giống chữ “e” tiếng Việt nhưng đọc gọn, dứt khoát và mở miệng vừa phải.",
+    handCheck: {
+      kind: "mirror",
+      label: "Mở hàm vừa",
+      cue: "Miệng mở vừa như nói chữ “e” gọn, cằm không hạ quá sâu.",
+    },
+    miniSentence: {
+      text: "My best friend sent ten letters.",
+      vi: "Bạn thân mình đã gửi mười lá thư.",
+      focusWords: ["best", "friend", "sent", "ten", "letters"],
+    },
+    confusionTraps: ["bad", "bat", "mat", "man", "pan", "sad"],
+    trapFix:
+      "Hàm đang mở hơi rộng sang /æ/. Gùa khép hàm lại một chút cho âm gọn đúng chữ “e” nhé!",
+  },
+  schwa: {
+    viBridge:
+      "Âm “ơ” cực nhẹ, lướt thoáng như tiếng thở ra — là âm xuất hiện nhiều nhất tiếng Anh!",
+    handCheck: {
+      kind: "throat",
+      label: "Thả lỏng toàn bộ",
+      cue: "Môi, hàm và lưỡi hoàn toàn thả lỏng, đọc thật nhẹ không nhấn mạnh.",
+    },
+    miniSentence: {
+      text: "My teacher has a camera.",
+      vi: "Cô giáo mình có một chiếc máy ảnh.",
+      focusWords: ["teacher", "a", "camera"],
+    },
+    confusionTraps: ["teach", "tea", "chair"],
+    trapFix:
+      "Gùa lướt thật nhẹ âm tiết cuối, đừng đọc nặng như “ơ” có dấu tiếng Việt nhé!",
+  },
+  "er-long": {
+    viBridge:
+      "Giống “ơ” kéo dài nhưng hơi nâng giữa lưỡi, tạo độ ấm và sâu hơn tiếng Việt.",
+    handCheck: {
+      kind: "throat",
+      label: "Rung cổ đều",
+      cue: "Đặt tay lên cổ: nghe cổ rung dài, êm và không tròn môi thành “o”.",
+    },
+    miniSentence: {
+      text: "She works early every Thursday.",
+      vi: "Cô ấy làm việc sớm vào mỗi thứ Năm.",
+      focusWords: ["works", "early", "Thursday"],
+    },
+    confusionTraps: ["walk", "bed", "bad", "board", "bored", "bud"],
+    trapFix:
+      "Môi đang hơi tròn sang /ɔː/ hoặc ngắn sang /e/. Gùa giữ môi thư giãn, hơi mở hẹp và kéo dài âm “ơ” ấm nhé!",
+  },
+  "o-long": {
+    viBridge:
+      "Giống chữ “o” tròn sâu kiểu “ò”, chu môi tròn rõ và kéo dài hơi.",
+    handCheck: {
+      kind: "mirror",
+      label: "Môi tròn sâu",
+      cue: "Môi tròn gọn thành chữ O nhỏ và giữ dài hơn âm “o” thường.",
+    },
+    miniSentence: {
+      text: "We walked past a tall wall.",
+      vi: "Chúng mình đi bộ ngang qua bức tường cao.",
+      focusWords: ["walked", "tall", "wall"],
+    },
+    confusionTraps: ["work", "word", "dot", "dog", "hot"],
+    trapFix:
+      "Gùa chu môi tròn hơn một chút và kéo dài hơi để tách hẳn khỏi /ɜː/ hay /ɒ/ nhé!",
+    homophones: ["door", "dore"],
+  },
+  ae: {
+    viBridge:
+      "Âm “e bẹt”: mở miệng rộng như chữ “a” nhưng phát âm ra chữ “e” (nửa a nửa e).",
+    handCheck: {
+      kind: "mirror",
+      label: "Hạ cằm sâu",
+      cue: "Nhìn gương thấy cằm hạ sâu (nhét lọt 2 ngón tay), khoé miệng hơi kéo ngang.",
+    },
+    miniSentence: {
+      text: "That happy cat has a black bag.",
+      vi: "Chú mèo vui vẻ kia có chiếc túi đen.",
+      focusWords: ["That", "happy", "cat", "black", "bag"],
+    },
+    confusionTraps: ["bed", "bet", "cut", "ket", "get", "set", "men"],
+    trapFix:
+      "Miệng mở chưa đủ rộng nên âm nghe thành /e/. Gùa hạ cằm sâu hơn như sắp đọc “a” rồi bật ra “e” nhé!",
+  },
+  uh: {
+    viBridge:
+      "Giống chữ “â” gọn gàng trong “cân, sân” tiếng Việt, đọc nhanh và dứt khoát.",
+    handCheck: {
+      kind: "throat",
+      label: "Gọn một nhịp",
+      cue: "Hàm mở vừa, thả lỏng lưỡi giữa miệng và đọc gọn một tiếng “â”.",
+    },
+    miniSentence: {
+      text: "My lovely cousin runs in the sun.",
+      vi: "Anh họ dễ thương của mình chạy dưới nắng.",
+      focusWords: ["lovely", "cousin", "runs", "sun"],
+    },
+    confusionTraps: ["app", "cap", "cat", "car", "are", "heart"],
+    trapFix:
+      "Đừng kéo dài thành /ɑː/ hay mở rộng thành /æ/ — đọc thật gọn giống “â” tiếng Việt nhé!",
+  },
+  "a-long": {
+    viBridge:
+      "Giống chữ “a” mở sâu trong cổ họng như lúc bác sĩ bảo há miệng nói “Aaa…”.",
+    handCheck: {
+      kind: "mirror",
+      label: "Há sâu và dài",
+      cue: "Miệng mở rộng tự nhiên, lưỡi hạ thấp và kéo dài hơi ấm từ cổ họng.",
+    },
+    miniSentence: {
+      text: "Her smart father parked near the park.",
+      vi: "Bố thông minh của cô ấy đỗ xe gần công viên.",
+      focusWords: ["smart", "father", "parked", "park"],
+    },
+    confusionTraps: ["for", "four", "fur", "fat", "fun"],
+    trapFix:
+      "Gùa mở họng sâu hơn (không tròn môi thành /ɔː/) và kéo dài âm “a” thêm một nhịp nhé!",
+  },
+  "o-short": {
+    viBridge:
+      "Giống chữ “o” tiếng Việt đọc thật ngắn, dứt khoát, mở hàm hơi rộng.",
+    handCheck: {
+      kind: "mirror",
+      label: "Mở hàm, ngắt gọn",
+      cue: "Hàm hạ nhẹ, môi chỉ hơi tròn và ngắt hơi thật nhanh.",
+    },
+    miniSentence: {
+      text: "This hot coffee shop is popular.",
+      vi: "Quán cà phê nóng này rất được ưa thích.",
+      focusWords: ["hot", "coffee", "shop", "popular"],
+    },
+    confusionTraps: ["own", "or", "all", "an", "un"],
+    trapFix:
+      "Gùa mở hàm thoáng hơn và đọc ngắn gọn 1 nhịp (không kéo dài thành /ɔː/ hay /əʊ/) nhé!",
+  },
+  ia: {
+    viBridge: "Lướt mượt từ “i” ngắn sang “ơ” nhẹ (nghe gần giống “ia” êm ái).",
+    handCheck: {
+      kind: "mirror",
+      label: "Lướt 2 khẩu hình",
+      cue: "Bắt đầu ở khẩu hình “i” gọn rồi thả lỏng môi dần về “ơ”.",
+    },
+    miniSentence: {
+      text: "Come near here to hear clearly.",
+      vi: "Lại gần đây để nghe thật rõ nhé.",
+      focusWords: ["near", "here", "hear", "clearly"],
+    },
+    confusionTraps: ["hair", "her", "he", "hi"],
+    trapFix:
+      "Gùa bắt đầu rõ bằng /ɪ/ rồi mới lướt êm xuống /ə/ — đừng dừng ở một âm đơn nhé!",
+    homophones: ["here", "hear"],
+  },
+  ei: {
+    viBridge:
+      "Lướt mượt từ “e” sang “i” (nghe gần “ây” nhưng mở đầu bằng “e” rõ hơn).",
+    handCheck: {
+      kind: "mirror",
+      label: "Khép dần khoé môi",
+      cue: "Mở miệng nói “e” rồi kéo nhẹ khoé miệng lên “i” trong 1 hơi liền.",
+    },
+    miniSentence: {
+      text: "Please wait at the train station today.",
+      vi: "Xin hãy đợi ở nhà ga hôm nay.",
+      focusWords: ["wait", "train", "station", "today"],
+    },
+    confusionTraps: ["wet", "white", "what", "wheat"],
+    trapFix:
+      "Âm đang bị ngắn thành /e/. Gùa lướt trọn sang âm /ɪ/ ở cuối từ nhé!",
+    homophones: ["wait", "weight"],
+  },
+  ua: {
+    viBridge: "Lướt êm từ “u” ngắn sang “ơ” nhẹ (nghe gần “ua” mềm mại).",
+    handCheck: {
+      kind: "mirror",
+      label: "Mở dần từ tròn môi",
+      cue: "Hơi tròn môi ở đầu âm rồi thả lỏng dần sang “ơ”.",
+    },
+    miniSentence: {
+      text: "I am sure this city tour is pure fun.",
+      vi: "Mình chắc chắn chuyến tham quan thành phố này rất vui.",
+      focusWords: ["sure", "tour", "pure"],
+    },
+    confusionTraps: ["too", "two", "toe", "tall"],
+    trapFix: "Gùa bắt đầu nhẹ ở /ʊ/ rồi thả lỏng hàm lướt êm xuống /ə/ nhé!",
+    homophones: ["tour", "tore"],
+  },
+  oi: {
+    viBridge:
+      "Gần giống vần “oi” tiếng Việt, bắt đầu tròn môi rõ ở /ɔ/ rồi lướt lên /ɪ/.",
+    handCheck: {
+      kind: "mirror",
+      label: "Tròn sang ngang",
+      cue: "Môi tròn gọn ở đầu rồi mở ngang nhẹ về cuối âm.",
+    },
+    miniSentence: {
+      text: "The young boy enjoys his noisy toy.",
+      vi: "Cậu bé thích thú với món đồ chơi ồn ào.",
+      focusWords: ["boy", "enjoys", "noisy", "toy"],
+    },
+    confusionTraps: ["buy", "by", "bay", "bow"],
+    trapFix: "Gùa tròn môi rõ ngay từ đầu âm “o” trước khi lướt lên “i” nhé!",
+  },
+  ou: {
+    viBridge:
+      "Lướt từ “ơ” thả lỏng sang “u” tròn môi (khác “ô” cứng của tiếng Việt).",
+    handCheck: {
+      kind: "mirror",
+      label: "Khép tròn môi ở cuối",
+      cue: "Nhìn gương thấy môi bắt đầu thả lỏng rồi dần chu tròn nhỏ lại ở cuối.",
+    },
+    miniSentence: {
+      text: "Go home slowly on the cold road.",
+      vi: "Về nhà chậm rãi trên con đường lạnh nhé.",
+      focusWords: ["Go", "home", "slowly", "cold", "road"],
+    },
+    confusionTraps: ["so", "saw", "shoe", "shop"],
+    trapFix:
+      "Đừng đọc cứng thành chữ “ô” tiếng Việt — bắt đầu nhẹ bằng /ə/ rồi mới chu tròn môi sang /ʊ/ nhé!",
+  },
+  ea: {
+    viBridge: "Lướt êm từ “e” hơi mở sang “ơ” nhẹ (nghe gần “e-ơ” mềm mại).",
+    handCheck: {
+      kind: "mirror",
+      label: "Mở hàm rồi thả lỏng",
+      cue: "Mở miệng nói “e” rồi hạ nhẹ hơi thành “ơ” mà không khép miệng.",
+    },
+    miniSentence: {
+      text: "She brushed her fair hair over there.",
+      vi: "Cô ấy chải mái tóc sáng màu ở đằng kia.",
+      focusWords: ["fair", "hair", "there"],
+    },
+    confusionTraps: ["here", "hear", "her", "hat"],
+    trapFix:
+      "Gùa mở hàm rõ hơn ở đầu âm /e/ (tránh khép thành /ɪə/ như “here”) nhé!",
+    homophones: ["hair", "hare"],
+  },
+  ai: {
+    viBridge:
+      "Gần giống vần “ai” tiếng Việt, mở miệng rộng ở “a” rồi khép gọn sang “i”.",
+    handCheck: {
+      kind: "mirror",
+      label: "Mở rộng rồi khép",
+      cue: "Hàm mở rõ lúc bắt đầu rồi nâng nhẹ về cuối âm.",
+    },
+    miniSentence: {
+      text: "My kind guide drives nicely at night.",
+      vi: "Người hướng dẫn tử tế của mình lái xe êm vào buổi tối.",
+      focusWords: ["My", "kind", "guide", "drives", "night"],
+    },
+    confusionTraps: ["may", "me", "more", "man"],
+    trapFix:
+      "Gùa mở rõ chữ “a” rồi kéo liền mạch lên “i” đừng cắt mất đuôi nhé!",
+  },
+  au: {
+    viBridge:
+      "Gần giống vần “ao” tiếng Việt nhưng cuối âm chu môi tròn rõ hơn về “u”.",
+    handCheck: {
+      kind: "mirror",
+      label: "Mở to rồi chu tròn",
+      cue: "Há miệng rõ ở “a” rồi chu môi tròn gọn ở cuối âm.",
+    },
+    miniSentence: {
+      text: "We found a quiet house outside town.",
+      vi: "Chúng mình tìm được ngôi nhà yên tĩnh ngoài thị trấn.",
+      focusWords: ["found", "house", "outside", "town"],
+    },
+    confusionTraps: ["car", "call", "coat", "cat"],
+    trapFix:
+      "Gùa nhớ chu môi tròn rõ về /ʊ/ ở cuối từ thay vì dừng ở /ɑː/ nhé!",
+  },
+  p: {
+    viBridge:
+      "Giống “p” nhưng phải BẬT GIÓ MẠNH ra ngoài (mạnh hơn “p” tiếng Việt rất nhiều).",
+    handCheck: {
+      kind: "palm",
+      label: "Tay trước miệng",
+      cue: "Đưa lòng bàn tay cách miệng 5cm: cảm thấy một làn gió mát bật mạnh vào tay!",
+    },
+    miniSentence: {
+      text: "Please pack a pink pen and paper.",
+      vi: "Hãy bỏ một cây bút hồng và giấy vào túi nhé.",
+      focusWords: ["Please", "pack", "pink", "pen", "paper"],
+    },
+    confusionTraps: ["bee", "be", "b", "bay", "pay"],
+    trapFix:
+      "Luồng gió bật còn hơi nhẹ nên máy nghe thành /b/. Gùa mím chặt 2 môi, không rung cổ rồi bật mạnh hơi vào lòng bàn tay nhé!",
+    homophones: ["pea", "pee", "p"],
+  },
+  b: {
+    viBridge:
+      "Giống chữ “b” tiếng Việt, mím 2 môi và RUNG cổ họng, không bật gió mạnh.",
+    handCheck: {
+      kind: "throat",
+      label: "Chạm cổ họng",
+      cue: "Đặt 2 ngón tay lên cổ họng: thấy cổ rung rõ, lòng bàn tay trước miệng hầu như không thấy gió.",
+    },
+    miniSentence: {
+      text: "My brother bought a big blue boat.",
+      vi: "Anh trai mình đã mua một chiếc thuyền xanh lớn.",
+      focusWords: ["brother", "bought", "big", "blue", "boat"],
+    },
+    confusionTraps: ["coat", "port", "pot", "pote"],
+    trapFix:
+      "Gùa thả nhẹ gió và đặt tay lên cổ cho dây thanh rung rõ khi mở 2 môi nhé!",
+  },
+  t: {
+    viBridge:
+      "Đầu lưỡi chạm gờ lợi sau răng trên rồi BẬT GIÓ SẮC (không giống “t” bẹt tiếng Việt).",
+    handCheck: {
+      kind: "palm",
+      label: "Tay trước miệng",
+      cue: "Đưa tay trước miệng: cảm nhận luồng gió bật sắc khi hạ đầu lưỡi, cổ họng đứng yên.",
+    },
+    miniSentence: {
+      text: "Take time to drink two cups of tea.",
+      vi: "Dành thời gian uống hai tách trà nhé.",
+      focusWords: ["Take", "time", "two", "tea"],
+    },
+    confusionTraps: ["d", "dee", "day", "sea", "see", "key"],
+    trapFix:
+      "Gùa đặt đầu lưỡi chạm gờ lợi phía sau răng cửa trên và bật một luồng gió rõ ra tay nhé!",
+    homophones: ["tea", "tee", "t"],
+  },
+  d: {
+    viBridge:
+      "Đặt lưỡi y hệt /t/ (sau gờ lợi răng trên) nhưng RUNG cổ họng, không bật gió.",
+    handCheck: {
+      kind: "throat",
+      label: "Chạm cổ họng",
+      cue: "Đặt tay lên cổ họng: cảm nhận độ rung rõ ngay lúc đầu lưỡi tách khỏi gờ lợi.",
+    },
+    miniSentence: {
+      text: "Dad walked the dog down the garden.",
+      vi: "Bố dắt chú cún đi dạo xuống khu vườn.",
+      focusWords: ["Dad", "dog", "down", "garden"],
+    },
+    confusionTraps: ["talk", "tog", "dock", "log"],
+    trapFix:
+      "Gùa đặt tay lên cổ cho rung rõ và bật nhẹ lưỡi khỏi gờ lợi (đặc biệt nhớ đọc nhẹ /d/ cuối từ) nhé!",
+  },
+  tsh: {
+    viBridge:
+      "Giống “ch” tiếng Việt nhưng CHU MÔI TRÒN và BẬT HƠI SẮC mạnh hơn hẳn.",
+    handCheck: {
+      kind: "palm",
+      label: "Chu môi + bật gió",
+      cue: "Chu tròn 2 môi, đặt tay trước miệng thấy luồng gió sắc bật dứt khoát.",
+    },
+    miniSentence: {
+      text: "Choose cheap cheese at the kitchen table.",
+      vi: "Chọn phô mai giá mềm ở bàn bếp nhé.",
+      focusWords: ["Choose", "cheap", "cheese", "kitchen"],
+    },
+    confusionTraps: ["she's", "sheep", "seas", "keys", "tease", "jeep"],
+    trapFix:
+      "Đừng đọc bẹt môi như “ch” tiếng Việt hay thổi dài thành /ʃ/. Chu môi tròn, chặn hơi nhẹ rồi bật dứt khoát nhé!",
+  },
+  dzh: {
+    viBridge:
+      "Khẩu hình y hệt /tʃ/ (chu môi tròn) nhưng RUNG CỔ HỌNG dày và vang.",
+    handCheck: {
+      kind: "throat",
+      label: "Chu môi + rung cổ",
+      cue: "Chu môi tròn như /tʃ/ và đặt tay lên cổ thấy dây thanh rung mạnh ngay lúc bật.",
+    },
+    miniSentence: {
+      text: "June is a joyful month for my new job.",
+      vi: "Tháng Sáu là tháng vui vẻ cho công việc mới của mình.",
+      focusWords: ["June", "joyful", "job"],
+    },
+    confusionTraps: ["tune", "soon", "dune", "choon", "chew"],
+    trapFix:
+      "Đừng đọc thành “d” hay “gi” tiếng Việt. Gùa chu môi tròn giống /tʃ/ rồi rung cổ thật dày nhé!",
+  },
+  k: {
+    viBridge:
+      "Giống “c/k” tiếng Việt nhưng bật gió mạnh từ cuống lưỡi, nhất là đầu từ.",
+    handCheck: {
+      kind: "palm",
+      label: "Tay trước miệng",
+      cue: "Cổ họng không rung, thấy luồng hơi bật sắc từ phía sau miệng ra lòng bàn tay.",
+    },
+    miniSentence: {
+      text: "Keep your calm car key in the pocket.",
+      vi: "Giữ chìa khoá xe trong túi áo nhé.",
+      focusWords: ["Keep", "calm", "car", "key", "pocket"],
+    },
+    confusionTraps: ["gar", "bar", "far", "star"],
+    trapFix:
+      "Gùa nâng cuống lưỡi chặn kín phía sau vòm miệng rồi bật mạnh một làn hơi rõ nhé!",
+  },
+  g: {
+    viBridge:
+      "Đặt cuống lưỡi y hệt /k/ nhưng bật êm và RUNG cổ họng (khác “g” xát tiếng Việt).",
+    handCheck: {
+      kind: "throat",
+      label: "Chạm cổ họng",
+      cue: "Đặt tay lên cổ: cảm thấy rung rõ ngay lúc cuống lưỡi hạ xuống.",
+    },
+    miniSentence: {
+      text: "Let's go to the green garden together.",
+      vi: "Cùng đi tới khu vườn xanh mát nhé.",
+      focusWords: ["go", "green", "garden", "together"],
+    },
+    confusionTraps: ["co", "coat", "so", "no"],
+    trapFix:
+      "Gùa chặn nhẹ cuống lưỡi rồi bật êm có rung cổ (không để bật gió mạnh thành /k/) nhé!",
+  },
+  f: {
+    viBridge:
+      "Răng cửa trên chạm nhẹ môi dưới rồi thổi gió êm (giống “ph” nhưng rõ hơi xát hơn).",
+    handCheck: {
+      kind: "mirror",
+      label: "Răng chạm môi dưới",
+      cue: "Nhìn gương thấy răng cửa trên đặt nhẹ lên mép trong môi dưới, cổ họng không rung.",
+    },
+    miniSentence: {
+      text: "Five friendly friends flew very far.",
+      vi: "Năm người bạn thân thiện đã bay rất xa.",
+      focusWords: ["Five", "friendly", "friends", "flew", "far"],
+    },
+    confusionTraps: ["ply", "buy", "by", "lie", "high", "fry"],
+    trapFix:
+      "Gùa đặt răng cửa trên chạm nhẹ môi dưới rồi thổi gió dài (không mím 2 môi như /p/) nhé!",
+  },
+  v: {
+    viBridge:
+      "Đặt răng trên chạm môi dưới y hệt /f/ nhưng RUNG cổ họng rõ rệt.",
+    handCheck: {
+      kind: "throat",
+      label: "Răng môi + rung cổ",
+      cue: "Răng trên chạm môi dưới, đặt tay lên cổ thấy rung rì rầm như tiếng ong nhỏ.",
+    },
+    miniSentence: {
+      text: "We visited a very lovely village.",
+      vi: "Chúng mình đã thăm một ngôi làng rất đáng yêu.",
+      focusWords: ["visited", "very", "lovely", "village"],
+    },
+    confusionTraps: ["fideo", "bideo", "will", "feel", "fine"],
+    trapFix:
+      "Gùa đặt răng trên chạm môi dưới (đừng đọc như “v” lỏng tiếng Việt) và rung cổ thật rõ nhé!",
+  },
+  "th-voiceless": {
+    viBridge:
+      "Không giống “th” hay “x” tiếng Việt — chỉ cần thè nhẹ đầu lưỡi giữa 2 răng rồi thổi gió êm.",
+    handCheck: {
+      kind: "mirror",
+      label: "Nhìn gương",
+      cue: "Thấy đầu lưỡi ló nhẹ 2mm giữa 2 hàm răng, đặt tay trước miệng thấy luồng gió mát, cổ không rung.",
+    },
+    miniSentence: {
+      text: "I think this Thursday is healthy.",
+      vi: "Mình nghĩ thứ Năm này thật lành mạnh.",
+      focusWords: ["think", "Thursday", "healthy"],
+    },
+    confusionTraps: [
+      "sin",
+      "tin",
+      "fin",
+      "sing",
+      "sink",
+      "thing",
+      "seen",
+      "teen",
+    ],
+    trapFix:
+      "Máy nghe hơi giống chữ “s/t” vì đầu lưỡi còn tụt sau răng. Gùa thè nhẹ đầu lưỡi ló ra giữa 2 răng rồi thổi gió êm lại nhé!",
+  },
+  "th-voiced": {
+    viBridge:
+      "Cũng thè nhẹ đầu lưỡi giữa 2 răng y hệt /θ/, nhưng RUNG cổ họng thật rõ (không đọc thành “dít/đít”).",
+    handCheck: {
+      kind: "throat",
+      label: "Lưỡi giữa răng + rung cổ",
+      cue: "Đầu lưỡi kẹp nhẹ giữa 2 răng, đặt tay lên cổ thấy cổ rung rì rầm rõ rệt.",
+    },
+    miniSentence: {
+      text: "This weather is better than that.",
+      vi: "Thời tiết này dễ chịu hơn hôm đó.",
+      focusWords: ["This", "weather", "than", "that"],
+    },
+    confusionTraps: ["dis", "zis", "is", "his", "dish", "dit", "kiss"],
+    trapFix:
+      "Đừng bật lưỡi sau răng thành chữ “d/đ”. Gùa kẹp nhẹ đầu lưỡi giữa 2 răng và giữ cổ họng rung êm nhé!",
+  },
+  s: {
+    viBridge:
+      "Giống chữ “x” tiếng Việt, kéo khoé miệng nhẹ và thổi luồng gió mảnh qua kẽ răng.",
+    handCheck: {
+      kind: "palm",
+      label: "Gió mảnh, không rung",
+      cue: "Đầu lưỡi gần sau răng cửa, thổi tiếng “xì” mảnh và cổ họng hoàn toàn đứng yên.",
+    },
+    miniSentence: {
+      text: "Six students sit in a sunny space.",
+      vi: "Sáu sinh viên ngồi trong một không gian ngập nắng.",
+      focusWords: ["Six", "students", "sit", "sunny", "space"],
+    },
+    confusionTraps: ["she", "tea", "key", "zee", "c"],
+    trapFix:
+      "Gùa kéo nhẹ môi sang hai bên (không chu môi sang /ʃ/) và thổi gió mảnh nhé!",
+    homophones: ["see", "sea", "c"],
+  },
+  z: {
+    viBridge:
+      "Đặt miệng y hệt /s/ nhưng RUNG cổ họng thành tiếng ong vo ve “zzzz” (nhất là ở cuối từ).",
+    handCheck: {
+      kind: "throat",
+      label: "Rung cổ tiếng ong",
+      cue: "Đặt 2 ngón tay lên cổ họng: thấy cổ rung mạnh “zzzz” liên tục.",
+    },
+    miniSentence: {
+      text: "My cozy zoo always plays jazz music.",
+      vi: "Sở thú ấm cúng luôn bật nhạc jazz.",
+      focusWords: ["cozy", "zoo", "always", "plays", "music"],
+    },
+    confusionTraps: ["sue", "shoe", "do", "you", "two"],
+    trapFix:
+      "Âm đang thiếu độ rung nên nghe giống /s/. Gùa giữ nguyên khẩu hình /s/ và đặt tay lên cổ để rung rõ nhé!",
+  },
+  sh: {
+    viBridge:
+      "Y hệt tiếng “suỵt!” khi bảo ai đó giữ yên lặng — CHU MÔI TRÒN và thổi gió dày.",
+    handCheck: {
+      kind: "mirror",
+      label: "Chu môi “suỵt!”",
+      cue: "Nhìn gương thấy 2 môi chu tròn ra trước rõ rệt, cổ họng không rung.",
+    },
+    miniSentence: {
+      text: "She bought fresh fish at the corner shop.",
+      vi: "Cô ấy mua cá tươi ở cửa hàng góc phố.",
+      focusWords: ["She", "fresh", "fish", "shop"],
+    },
+    confusionTraps: ["sal", "sell", "cell", "see", "sea", "saw", "shell"],
+    trapFix:
+      "Môi đang hơi dẹt nên âm trôi sang /s/. Gùa chu môi tròn ra trước như lúc ra hiệu “suỵt!” nhé!",
+  },
+  zh: {
+    viBridge:
+      "Chu môi tròn y hệt /ʃ/ (“suỵt!”) nhưng RUNG cổ họng êm ái (như trong usually, vision).",
+    handCheck: {
+      kind: "throat",
+      label: "Chu môi + rung cổ",
+      cue: "Chu môi tròn như /ʃ/, chạm tay lên cổ thấy rung đều và mềm.",
+    },
+    miniSentence: {
+      text: "I usually watch television for pleasure.",
+      vi: "Mình thường xem tivi để thư giãn.",
+      focusWords: ["usually", "television", "pleasure"],
+    },
+    confusionTraps: ["mission", "fishing", "visit", "version"],
+    trapFix:
+      "Gùa chu môi tròn và rung cổ họng nhẹ, êm (không đọc thành “d” hay “s” cứng) nhé!",
+  },
+  m: {
+    viBridge:
+      "Y hệt chữ “m” tiếng Việt — nhớ khép 2 môi lại rõ cả khi /m/ đứng cuối từ như time, home!",
+    handCheck: {
+      kind: "nose",
+      label: "Chạm cánh mũi",
+      cue: "Mím 2 môi, đặt nhẹ ngón tay lên cánh mũi thấy mũi rung êm.",
+    },
+    miniSentence: {
+      text: "My warm mom makes time for me.",
+      vi: "Mẹ ấm áp của mình luôn dành thời gian cho mình.",
+      focusWords: ["My", "warm", "mom", "makes", "time", "me"],
+    },
+    confusionTraps: ["men", "pan", "fan", "van", "nan"],
+    trapFix: "Gùa khép kín 2 môi và để hơi ngân nhẹ qua mũi nhé!",
+  },
+  n: {
+    viBridge:
+      "Y hệt chữ “n” tiếng Việt — đặt đầu lưỡi chạm gờ lợi răng trên để hơi thoát lên mũi.",
+    handCheck: {
+      kind: "nose",
+      label: "Chạm cánh mũi",
+      cue: "Đầu lưỡi chạm sau răng cửa trên, sờ cánh mũi thấy rung nhẹ.",
+    },
+    miniSentence: {
+      text: "Nine nice neighbours live near now.",
+      vi: "Chín người hàng xóm tốt bụng giờ sống ở gần đây.",
+      focusWords: ["Nine", "nice", "neighbours", "near", "now"],
+    },
+    confusionTraps: ["how", "cow", "allow", "no"],
+    trapFix: "Gùa chạm chắc đầu lưỡi lên gờ lợi trên và ngân nhẹ qua mũi nhé!",
+  },
+  ng: {
+    viBridge:
+      "Y hệt âm “ng” cuối trong “sáng, vàng” tiếng Việt — KHÔNG đọc tách thêm chữ “g” ở cuối.",
+    handCheck: {
+      kind: "nose",
+      label: "Chạm cánh mũi",
+      cue: "Nâng cuống lưỡi chạm ngạc mềm, chạm cánh mũi thấy rung êm (bịt mũi lại âm sẽ tắt).",
+    },
+    miniSentence: {
+      text: "She loves singing long morning songs.",
+      vi: "Cô ấy thích hát những bài hát buổi sáng dài.",
+      focusWords: ["singing", "long", "morning", "songs"],
+    },
+    confusionTraps: ["sin", "thin", "seen", "sink", "thing"],
+    trapFix:
+      "Đầu lưỡi đang chạm răng trước thành /n/. Gùa hạ đầu lưỡi, nâng cuống lưỡi phía sau để hơi ngân lên mũi nhé!",
+  },
+  h: {
+    viBridge:
+      "Giống chữ “h” tiếng Việt nhưng nhẹ và thoáng hơn, như đang hà hơi làm mờ mặt kính.",
+    handCheck: {
+      kind: "palm",
+      label: "Hà hơi ấm",
+      cue: "Đưa lòng bàn tay trước miệng: thấy làn hơi ấm nhẹ phả ra, cổ họng không rung.",
+    },
+    miniSentence: {
+      text: "Her happy habit helps her feel healthy.",
+      vi: "Thói quen vui vẻ giúp cô ấy thấy khoẻ mạnh.",
+      focusWords: ["Her", "happy", "habit", "helps", "healthy"],
+    },
+    confusionTraps: ["at", "cat", "bat", "rat", "hot"],
+    trapFix:
+      "Gùa thả lỏng cổ họng và hà một làn hơi ấm rõ trước khi vào nguyên âm nhé!",
+  },
+  l: {
+    viBridge:
+      "Đầu lưỡi chạm chắc gờ lợi sau răng trên (cả ở cuối từ như feel, school cũng phải chạm lưỡi lên!).",
+    handCheck: {
+      kind: "mirror",
+      label: "Đầu lưỡi chạm lợi",
+      cue: "Mở nhẹ miệng thấy đầu lưỡi chạm ngay sau răng cửa trên, hơi đi vòng 2 bên lưỡi.",
+    },
+    miniSentence: {
+      text: "I really love little calm lakes.",
+      vi: "Mình thật sự yêu những hồ nước nhỏ yên bình.",
+      focusWords: ["love", "little", "lakes"],
+    },
+    confusionTraps: ["rough", "dove", "glove", "rub", "of"],
+    trapFix:
+      "Gùa chạm rõ đầu lưỡi vào gờ lợi ngay sau răng cửa trên rồi mới thả âm nhé!",
+  },
+  r: {
+    viBridge:
+      "KHÔNG rung bần bật như “r” tiếng Việt — chỉ chu nhẹ môi và cuộn đầu lưỡi lơ lửng không chạm răng.",
+    handCheck: {
+      kind: "mirror",
+      label: "Chu môi + lưỡi lơ lửng",
+      cue: "Môi hơi chu ra trước, đầu lưỡi cong nhẹ hướng lên nhưng KHÔNG chạm vào bất cứ đâu.",
+    },
+    miniSentence: {
+      text: "I read really great stories in a red room.",
+      vi: "Mình đọc những câu chuyện rất hay trong căn phòng đỏ.",
+      focusWords: ["read", "really", "great", "red", "room"],
+    },
+    confusionTraps: ["led", "bed", "wed", "head", "bread", "said"],
+    trapFix:
+      "Đầu lưỡi đang chạm răng thành /l/ hoặc thiếu chu môi. Gùa chu nhẹ môi và cuộn đầu lưỡi lơ lửng không chạm lợi nhé!",
+    homophones: ["red", "read"],
+  },
+  w: {
+    viBridge:
+      "Chu môi tròn nhỏ như sắp nói chữ “u” rồi mở nhanh sang nguyên âm sau (không đọc thành “v”!).",
+    handCheck: {
+      kind: "mirror",
+      label: "Chu môi hình chữ O nhỏ",
+      cue: "Hai môi chu tròn nhỏ (răng KHÔNG chạm môi dưới) rồi bật mở nhanh.",
+    },
+    miniSentence: {
+      text: "We walk in warm weather every week.",
+      vi: "Chúng mình đi bộ trong tiết trời ấm áp mỗi tuần.",
+      focusWords: ["We", "walk", "warm", "weather", "week"],
+    },
+    confusionTraps: ["vet", "bet", "get", "met", "pet"],
+    trapFix:
+      "Răng đang chạm môi thành /v/. Gùa giữ 2 môi tròn nhỏ không chạm răng rồi bật mở nhẹ sang nguyên âm nhé!",
+  },
+  j: {
+    viBridge:
+      "Giống âm “i” lướt nhanh sang nguyên âm sau (nghe gần “dơ/da” rất mềm, không xát mạnh).",
+    handCheck: {
+      kind: "throat",
+      label: "Lướt mềm từ “i”",
+      cue: "Nâng giữa lưỡi như chuẩn bị nói “i” rồi trượt thật nhanh sang nguyên âm kế tiếp.",
+    },
+    miniSentence: {
+      text: "Yes, young learners improve every year.",
+      vi: "Đúng rồi, người học trẻ tiến bộ mỗi năm.",
+      focusWords: ["Yes", "young", "year"],
+    },
+    confusionTraps: ["guess", "less", "chess", "dress", "jest"],
+    trapFix:
+      "Đừng đọc cứng thành “gi/d” bật mạnh. Bắt đầu mềm như chữ “i” rồi trượt liền sang nguyên âm nhé!",
+  },
+};
+
+export function getPhonemeCoach(phoneme: IpaPhoneme): PhonemeCoach {
+  return PHONEME_COACH[phoneme.id] ?? PHONEME_COACH["th-voiceless"];
+}
+
+export type StageProgress = {
+  stage: IpaRoadmapStage;
+  done: number;
+  total: number;
+  completed: boolean;
+  nextPhonemeId: string;
+};
+
+export function computeRoadmapProgress(
+  masteredIds: readonly string[],
+): StageProgress[] {
+  const mastered = new Set(masteredIds);
+  return IPA_ROADMAP_STAGES.map((stage) => {
+    const done = stage.phonemeIds.filter((id) => mastered.has(id)).length;
+    const nextPhonemeId =
+      stage.phonemeIds.find((id) => !mastered.has(id)) ?? stage.phonemeIds[0];
+    return {
+      stage,
+      done,
+      total: stage.phonemeIds.length,
+      completed: done === stage.phonemeIds.length,
+      nextPhonemeId,
+    };
+  });
+}
+
+/**
+ * Selects a bite-sized 3-sound daily warm-up from the earliest unfinished roadmap
+ * stage so beginners never face a wall of 44 sounds.
+ */
+export function pickDailyWarmup(
+  masteredIds: readonly string[],
+  count = 3,
+): string[] {
+  const mastered = new Set(masteredIds);
+  const picked: string[] = [];
+
+  for (const stage of IPA_ROADMAP_STAGES) {
+    for (const id of stage.phonemeIds) {
+      if (!mastered.has(id) && !picked.includes(id)) {
+        picked.push(id);
+        if (picked.length >= count) return picked;
+      }
+    }
+  }
+
+  // All 44 mastered -> light refresher from high-impact Vietnamese sounds
+  for (const item of TRICKY_VI_PHONEMES) {
+    if (!picked.includes(item.id)) {
+      picked.push(item.id);
+      if (picked.length >= count) break;
+    }
+  }
+  return picked.slice(0, count);
+}
+
+export type VoiceCheckOutcome = {
+  status: "matched" | "trap" | "retry";
+  heard: string;
+  headline: string;
+  guidance: string;
+};
+
+function normalizeSpeechToken(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[’‘`]/g, "'")
+    .replace(/[^a-z'\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Evaluates live SpeechRecognition alternatives for either a single target word
+ * or a short shadowing sentence, returning encouraging, concrete mouth feedback
+ * tailored to Vietnamese pronunciation traps.
+ */
+export function evaluateSpokenAttempt(
+  phoneme: IpaPhoneme,
+  targetText: string,
+  alternatives: readonly string[],
+  mode: "word" | "sentence" = "word",
+): VoiceCheckOutcome {
+  const coach = getPhonemeCoach(phoneme);
+  const cleanedAlts = alternatives
+    .map((item) => normalizeSpeechToken(item))
+    .filter(Boolean);
+  const heard = cleanedAlts[0] ?? "";
+  const targetClean = normalizeSpeechToken(targetText);
+
+  if (!heard) {
+    return {
+      status: "retry",
+      heard: "",
+      headline: "Mây chưa nghe rõ tiếng — thử nói gần micro hơn chút nhé!",
+      guidance: `${coach.handCheck.label}: ${coach.handCheck.cue}`,
+    };
+  }
+
+  if (mode === "sentence") {
+    const targetWords = targetClean.split(" ").filter(Boolean);
+    const focusSet = new Set(
+      coach.miniSentence.focusWords.map((w) => normalizeSpeechToken(w)),
+    );
+    let bestOverlap = 0;
+    let bestFocusHits = 0;
+    let bestAlt = heard;
+    for (const alt of cleanedAlts) {
+      const altWords = new Set(alt.split(" ").filter(Boolean));
+      const overlap = targetWords.filter((w) => altWords.has(w)).length;
+      const focusHits = [...focusSet].filter((w) => altWords.has(w)).length;
+      if (
+        focusHits > bestFocusHits ||
+        (focusHits === bestFocusHits && overlap > bestOverlap)
+      ) {
+        bestFocusHits = focusHits;
+        bestOverlap = overlap;
+        bestAlt = alt;
+      }
+    }
+    const ratio = targetWords.length > 0 ? bestOverlap / targetWords.length : 0;
+    if (
+      ratio >= 0.65 ||
+      (focusSet.size > 0 && bestFocusHits >= Math.ceil(focusSet.size * 0.65))
+    ) {
+      return {
+        status: "matched",
+        heard: bestAlt,
+        headline: "Rất mượt rồi Gùa ơi! Nhịp câu và âm mục tiêu đều rõ!",
+        guidance: `Mây nghe rõ: “${bestAlt}”. Giữ nhịp tự nhiên này khi nói VSTEP nhé!`,
+      };
+    }
+    return {
+      status: "retry",
+      heard: bestAlt,
+      headline: `Mây nghe được “${bestAlt}” — mình chậm lại một chút nhé!`,
+      guidance: `Nghe lại bản chậm 0.7x, chú ý các từ nổi bật màu hồng và nhớ mẹo: ${coach.handCheck.cue}`,
+    };
+  }
+
+  // Single-word check: allow exact match, accepted homophones, or word contained in short phrase
+  const accepted = new Set<string>([targetClean]);
+  if (targetClean === normalizeSpeechToken(phoneme.anchor.word)) {
+    for (const homo of coach.homophones ?? []) {
+      accepted.add(normalizeSpeechToken(homo));
+    }
+  }
+
+  for (const alt of cleanedAlts) {
+    const tokens = alt.split(" ");
+    if (
+      accepted.has(alt) ||
+      (tokens.length <= 3 && tokens.some((tok) => accepted.has(tok)))
+    ) {
+      return {
+        status: "matched",
+        heard: targetText,
+        headline: `Chuẩn rồi! Mây nghe rõ từ “${targetText}”`,
+        guidance:
+          "Giữ đúng cảm giác môi và lưỡi vừa rồi nhé — Gùa có thể bấm “Đánh dấu đã vững” hoặc thử đọc câu ngắn bên dưới!",
+      };
+    }
+  }
+
+  // Check if any recognized alternative matches a known Vietnamese confusion trap
+  const trapSet = new Set(
+    coach.confusionTraps.map((t) => normalizeSpeechToken(t)),
+  );
+  for (const alt of cleanedAlts) {
+    const tokens = alt.split(" ");
+    const hitTrap = tokens.find((tok) => trapSet.has(tok));
+    if (hitTrap) {
+      return {
+        status: "trap",
+        heard: hitTrap,
+        headline: `Gần được rồi! Mây nghe hơi giống “${hitTrap}”`,
+        guidance: coach.trapFix,
+      };
+    }
+  }
+
+  return {
+    status: "retry",
+    heard,
+    headline: `Mây nghe thành “${heard}” — thử lại chậm hơn một nhịp nhé!`,
+    guidance: `${coach.handCheck.label}: ${coach.handCheck.cue}`,
+  };
+}
+
+export function allCoachIdsValid(): boolean {
+  return IPA_PHONEMES.every((item) => Boolean(PHONEME_COACH[item.id]));
+}

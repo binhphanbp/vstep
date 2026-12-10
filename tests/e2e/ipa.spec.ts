@@ -55,6 +55,39 @@ test("44 IPA tiles, mouth cross-section states, tricky filter, and counterpart j
   await expect(page.locator(".ipa-tile")).toHaveCount(16);
   await page.getByRole("button", { name: "Đủ 44 âm" }).click();
   await expect(page.locator(".ipa-tile")).toHaveCount(44);
+
+  // Beginner 5-stage roadmap, stage filter, 3-sound daily warm-up, plain-Vietnamese coach & collapsible details
+  await expect(page.locator(".ipa-stage-pill")).toHaveCount(5);
+  await expect(page.locator(".ipa-vi-bridge")).toContainText(
+    "Nghe gần giống gì?",
+  );
+  await expect(page.locator(".ipa-hand-check")).toContainText(
+    "Tự kiểm tra 3 giây",
+  );
+  await expect(page.locator(".ipa-shadow-card")).toContainText(
+    "Ghép vào câu VSTEP ngắn",
+  );
+
+  await page.locator(".ipa-stage-pill").first().click();
+  await expect(page.locator(".ipa-tile")).toHaveCount(4);
+  await expect(page.locator(".ipa-stage-active-bar")).toContainText("Chặng 1");
+  await page.getByRole("button", { name: "Hiện lại đủ 44 âm" }).click();
+  await expect(page.locator(".ipa-tile")).toHaveCount(44);
+
+  await page.getByRole("button", { name: /Luyện nhanh 3 âm hôm nay/ }).click();
+  await expect(page.locator(".ipa-warmup-chip")).toHaveCount(3);
+  await page.getByRole("button", { name: /Qua âm tiếp theo/ }).click();
+  await page.getByRole("button", { name: /Qua âm tiếp theo/ }).click();
+  await page.getByRole("button", { name: /Hoàn thành lượt 3 âm/ }).click();
+  await expect(page.locator(".ipa-warmup-banner")).toContainText("Tuyệt vời!");
+  await page.getByRole("button", { name: "Đóng gợi ý" }).click();
+  await expect(page.locator(".ipa-warmup-banner")).toHaveCount(0);
+
+  await page.locator(".ipa-more-summary").click();
+  await expect(page.locator(".ipa-more-details")).toHaveAttribute("open", "");
+  await expect(page.locator(".ipa-more-body")).toContainText(
+    "Cách đặt miệng chuẩn",
+  );
 });
 
 test("minimal pairs studio supports listening quiz and jumping back to a sound mouth model", async ({
@@ -160,7 +193,62 @@ test("all three /ipa tabs pass WCAG 2.2 AA accessibility and stay overflow-free 
 test("mastered progress persists across reload, phase scrubbing works, and sentence transcriber inflects -s/-ed accurately", async ({
   page,
 }) => {
+  // Provide deterministic browser SpeechRecognition mock to verify live trap coaching & praise
+  await page.addInitScript(() => {
+    const queue = [["sin"], ["thin"], ["I think this Thursday is healthy"]];
+    class MockSpeechRecognition {
+      lang = "en-GB";
+      interimResults = false;
+      maxAlternatives = 5;
+      continuous = false;
+      onresult: ((e: unknown) => void) | null = null;
+      onerror: ((e: unknown) => void) | null = null;
+      onend: (() => void) | null = null;
+      start() {
+        const next = queue.shift() ?? ["thin"];
+        window.setTimeout(() => {
+          const resultList = next.map((transcript) => ({ transcript }));
+          this.onresult?.({
+            results: Object.assign(
+              [Object.assign(resultList, { length: resultList.length })],
+              {
+                length: 1,
+              },
+            ),
+          });
+          this.onend?.();
+        }, 10);
+      }
+      stop() {
+        this.onend?.();
+      }
+      abort() {}
+    }
+    (window as unknown as Record<string, unknown>).SpeechRecognition =
+      MockSpeechRecognition;
+  });
+
   await openIpa(page);
+
+  // Real-time voice checker: Vietnamese confusion trap ("sin" for /θ/) -> kind tongue fix, then "thin" -> praise
+  const voiceBtn = page.getByRole("button", {
+    name: /Nói thử “thin” để Mây nghe/,
+  });
+  await expect(voiceBtn).toBeVisible();
+  await voiceBtn.click();
+  await expect(page.locator(".ipa-voice-feedback.is-trap")).toContainText(
+    "Gần được rồi!",
+  );
+  await voiceBtn.click();
+  await expect(page.locator(".ipa-voice-feedback.is-matched")).toContainText(
+    "Chuẩn rồi!",
+  );
+
+  // Sentence shadowing voice check
+  await page.getByRole("button", { name: "Nói theo câu này" }).click();
+  await expect(
+    page.locator(".ipa-shadow-card .ipa-voice-feedback.is-matched"),
+  ).toContainText("Rất mượt rồi");
 
   // Scrub animation manually via clickable phase pills
   await page.getByRole("button", { name: "Pha 1 · Chuẩn bị" }).click();

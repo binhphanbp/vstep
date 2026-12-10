@@ -17,6 +17,14 @@ import {
   resolveWordPronunciation,
   vocabularyMatchingPhoneme,
 } from "../../src/lib/ipa";
+import {
+  IPA_ROADMAP_STAGES,
+  allCoachIdsValid,
+  computeRoadmapProgress,
+  evaluateSpokenAttempt,
+  getPhonemeCoach,
+  pickDailyWarmup,
+} from "../../src/lib/ipa-coach";
 import { vocabulary } from "../../src/lib/content";
 
 describe("44-phoneme British IPA dataset and helpers", () => {
@@ -213,5 +221,73 @@ describe("44-phoneme British IPA dataset and helpers", () => {
     expect(mouthPostureBadge(findIpaById("sh")!)).toBe("Môi: Chu tròn");
     expect(mouthPostureBadge(findIpaById("i-long")!)).toBe("Môi: Kéo ngang");
     expect(mouthPostureBadge(findIpaById("schwa")!)).toBe("Môi: Thả lỏng");
+
+    // Beginner coach coverage: all 44 phonemes have plain-Vietnamese bridge, hand check, and VSTEP mini-sentence
+    expect(allCoachIdsValid()).toBe(true);
+    expect(IPA_ROADMAP_STAGES).toHaveLength(5);
+    const stageIds = IPA_ROADMAP_STAGES.flatMap((s) => s.phonemeIds);
+    expect(stageIds).toHaveLength(44);
+    expect(new Set(stageIds).size).toBe(44);
+
+    for (const item of IPA_PHONEMES) {
+      const c = getPhonemeCoach(item);
+      expect(c.viBridge.length, item.id).toBeGreaterThan(15);
+      expect(c.handCheck.cue.length, item.id).toBeGreaterThan(15);
+      expect(c.miniSentence.text.length, item.id).toBeGreaterThan(10);
+      expect(c.miniSentence.vi.length, item.id).toBeGreaterThan(8);
+      expect(c.miniSentence.focusWords.length, item.id).toBeGreaterThanOrEqual(
+        1,
+      );
+      expect(c.trapFix.length, item.id).toBeGreaterThan(15);
+    }
+
+    // Roadmap progress & 3-sound daily warm-up pick from earliest unfinished stage
+    const initialProgress = computeRoadmapProgress([]);
+    expect(initialProgress[0].done).toBe(0);
+    expect(initialProgress[0].total).toBe(4);
+    expect(initialProgress[0].completed).toBe(false);
+    expect(pickDailyWarmup([], 3)).toEqual(["th-voiceless", "th-voiced", "sh"]);
+
+    const afterStage1 = computeRoadmapProgress([
+      "th-voiceless",
+      "th-voiced",
+      "sh",
+      "tsh",
+    ]);
+    expect(afterStage1[0].completed).toBe(true);
+    expect(
+      pickDailyWarmup(["th-voiceless", "th-voiced", "sh", "tsh"], 3),
+    ).toEqual(["i-long", "i-short", "u-long"]);
+
+    // Voice checker: exact match, homophone match, Vietnamese trap fix, retry, and sentence shadowing
+    const th = findIpaById("th-voiceless")!;
+    expect(evaluateSpokenAttempt(th, "thin", ["thin"]).status).toBe("matched");
+    const trapRes = evaluateSpokenAttempt(th, "thin", ["sin"]);
+    expect(trapRes.status).toBe("trap");
+    expect(trapRes.guidance).toContain("đầu lưỡi");
+    expect(evaluateSpokenAttempt(th, "thin", ["banana"]).status).toBe("retry");
+
+    const sSound = findIpaById("s")!;
+    expect(evaluateSpokenAttempt(sSound, "see", ["sea"]).status).toBe(
+      "matched",
+    );
+
+    const thCoach = getPhonemeCoach(th);
+    expect(
+      evaluateSpokenAttempt(
+        th,
+        thCoach.miniSentence.text,
+        ["I think this Thursday is healthy"],
+        "sentence",
+      ).status,
+    ).toBe("matched");
+    expect(
+      evaluateSpokenAttempt(
+        th,
+        thCoach.miniSentence.text,
+        ["hello"],
+        "sentence",
+      ).status,
+    ).toBe("retry");
   });
 });

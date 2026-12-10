@@ -1,8 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import {
+  Activity,
   ArrowLeftRight,
+  ArrowRight,
   ArrowUp,
   ArrowUpRight,
   AudioLines,
@@ -13,12 +22,16 @@ import {
   ChevronRight,
   Copy,
   Ear,
+  Eye,
+  Hand,
+  Lightbulb,
   Mic,
   Play,
   RotateCcw,
   Sparkles,
   Square,
   Volume2,
+  Wind,
   XCircle,
 } from "lucide-react";
 import {
@@ -40,6 +53,14 @@ import {
   type MinimalPairTurnState,
   type ResolvedPronunciationToken,
 } from "@/lib/ipa";
+import {
+  computeRoadmapProgress,
+  evaluateSpokenAttempt,
+  getPhonemeCoach,
+  pickDailyWarmup,
+  type HandCheckKind,
+  type VoiceCheckOutcome,
+} from "@/lib/ipa-coach";
 import { vocabulary, type Vocabulary } from "@/lib/content";
 import { lookupSelection } from "@/lib/dictionary";
 import { SPEECH_BITS_PER_SECOND } from "@/lib/recordings";
@@ -48,6 +69,72 @@ import { IpaMouthSvg } from "./ipa-mouth-svg";
 
 type StudioTab = "chart" | "pairs" | "transcribe";
 type ChartFilter = "all" | "tricky" | "remaining";
+
+interface SpeechRecognitionAltLike {
+  transcript: string;
+}
+interface SpeechRecognitionResultLike {
+  length: number;
+  [index: number]: SpeechRecognitionAltLike;
+}
+interface SpeechRecognitionEventLike {
+  results: {
+    length: number;
+    [index: number]: SpeechRecognitionResultLike;
+  };
+}
+interface SpeechRecognitionErrorEventLike {
+  error?: string;
+}
+interface SpeechRecognitionInstanceLike {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  continuous: boolean;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+}
+type SpeechRecognitionCtorLike = new () => SpeechRecognitionInstanceLike;
+
+function getSpeechRecognitionCtor(): SpeechRecognitionCtorLike | null {
+  if (typeof window === "undefined") return null;
+  const w = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionCtorLike;
+    webkitSpeechRecognition?: SpeechRecognitionCtorLike;
+  };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+
+const emptySubscribe = () => () => {};
+
+function HandCheckIcon({ kind }: { kind: HandCheckKind }) {
+  if (kind === "mirror") return <Eye size={15} aria-hidden="true" />;
+  if (kind === "palm") return <Hand size={15} aria-hidden="true" />;
+  if (kind === "nose") return <Wind size={15} aria-hidden="true" />;
+  return <Activity size={15} aria-hidden="true" />;
+}
+
+function renderHighlightedSentence(
+  text: string,
+  focusWords: readonly string[],
+) {
+  const focusSet = new Set(focusWords.map((w) => w.toLowerCase()));
+  return text.split(/(\s+)/).map((part, idx) => {
+    const clean = part.replace(/^[^A-Za-z']+|[^A-Za-z']+$/g, "").toLowerCase();
+    if (clean && focusSet.has(clean)) {
+      return (
+        <mark key={idx} className="ipa-sentence-focus">
+          {part}
+        </mark>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
+}
 
 const SPEEDS = [0.5, 0.75, 1, 1.25] as const;
 type SpeedValue = (typeof SPEEDS)[number];
@@ -126,12 +213,33 @@ export function IpaStudio() {
   const [tab, setTab] = useState<StudioTab>("chart");
   const [selectedId, setSelectedId] = useState<string>("th-voiceless");
   const [chartFilter, setChartFilter] = useState<ChartFilter>("all");
+  const [activeStageId, setActiveStageId] = useState<string | null>(null);
+  const [warmupIds, setWarmupIds] = useState<string[] | null>(null);
+  const [warmupIndex, setWarmupIndex] = useState(0);
+  const [warmupDone, setWarmupDone] = useState(false);
   const [masteredIds, setMasteredIds] = useState<string[]>([]);
   const [speed, setSpeed] = useState<SpeedValue>(0.75);
   const [playingAnim, setPlayingAnim] = useState(false);
   const [animProgress, setAnimProgress] = useState(0.54);
   const [voiceWarning, setVoiceWarning] = useState("");
   const [activeSpokenWord, setActiveSpokenWord] = useState("");
+
+  // Real-time browser SpeechRecognition voice checker (en-GB, zero backend cost)
+  const speechCheckSupported = useSyncExternalStore(
+    emptySubscribe,
+    () => Boolean(getSpeechRecognitionCtor()),
+    () => false,
+  );
+  const [voiceListeningMode, setVoiceListeningMode] = useState<
+    "word" | "sentence" | null
+  >(null);
+  const [voiceTargetWord, setVoiceTargetWord] = useState<string>("");
+  const [voiceOutcome, setVoiceOutcome] = useState<{
+    mode: "word" | "sentence";
+    result: VoiceCheckOutcome;
+  } | null>(null);
+  const [voiceCheckError, setVoiceCheckError] = useState("");
+  const recognitionRef = useRef<SpeechRecognitionInstanceLike | null>(null);
 
   // Ephemeral mic self-check state (in-memory blob only; never stored in IndexedDB)
   const [micRecording, setMicRecording] = useState(false);
@@ -169,6 +277,24 @@ export function IpaStudio() {
     () => findIpaById(selectedId) ?? IPA_PHONEMES[0],
     [selectedId],
   );
+  const coach = useMemo(() => getPhonemeCoach(phoneme), [phoneme]);
+  const roadmapProgress = useMemo(
+    () => computeRoadmapProgress(masteredIds),
+    [masteredIds],
+  );
+  const activeStage = useMemo(
+    () =>
+      activeStageId
+        ? (roadmapProgress.find((s) => s.stage.id === activeStageId)?.stage ??
+          null)
+        : null,
+    [activeStageId, roadmapProgress],
+  );
+  const activePracticeWord =
+    voiceTargetWord &&
+    phoneme.examples.some((ex) => ex.word === voiceTargetWord)
+      ? voiceTargetWord
+      : phoneme.anchor.word;
   const counterpart = useMemo(
     () => (phoneme.pairId ? findIpaById(phoneme.pairId) : undefined),
     [phoneme],
@@ -243,7 +369,25 @@ export function IpaStudio() {
     setPlayingAnim(false);
   }, []);
 
+  const stopVoiceCheck = useCallback(() => {
+    if (recognitionRef.current) {
+      recognitionRef.current.onresult = null;
+      recognitionRef.current.onerror = null;
+      recognitionRef.current.onend = null;
+      try {
+        recognitionRef.current.abort();
+      } catch {
+        // Ignore abort on already-ended recognition session.
+      }
+      recognitionRef.current = null;
+    }
+    setVoiceListeningMode(null);
+  }, []);
+
   const clearMic = useCallback(() => {
+    stopVoiceCheck();
+    setVoiceOutcome(null);
+    setVoiceCheckError("");
     if (mediaRecorderRef.current?.state === "recording") {
       mediaRecorderRef.current.stop();
     }
@@ -257,7 +401,7 @@ export function IpaStudio() {
     setMicRecording(false);
     setMicUrl("");
     setMicError("");
-  }, []);
+  }, [stopVoiceCheck]);
 
   const speakText = useCallback(
     (text: string, customRate?: number, onDone?: () => void) => {
@@ -353,6 +497,7 @@ export function IpaStudio() {
   const selectPhoneme = useCallback(
     (next: IpaPhoneme, autoPlay = true, scrollOnMobile = false) => {
       setSelectedId(next.id);
+      setVoiceTargetWord(next.anchor.word);
       clearMic();
       if (autoPlay) {
         playPhonemeDemo(next);
@@ -376,6 +521,118 @@ export function IpaStudio() {
     [clearMic, playPhonemeDemo, stopAnimation],
   );
 
+  const startDailyWarmup = () => {
+    const picked = pickDailyWarmup(masteredIds, 3);
+    setWarmupIds(picked);
+    setWarmupIndex(0);
+    setWarmupDone(false);
+    setActiveStageId(null);
+    setChartFilter("all");
+    const first = findIpaById(picked[0]);
+    if (first) selectPhoneme(first, true, true);
+  };
+
+  const advanceWarmup = () => {
+    if (!warmupIds) return;
+    if (warmupIndex + 1 >= warmupIds.length) {
+      setWarmupDone(true);
+      return;
+    }
+    const nextIdx = warmupIndex + 1;
+    setWarmupIndex(nextIdx);
+    const next = findIpaById(warmupIds[nextIdx]);
+    if (next) selectPhoneme(next, true, true);
+  };
+
+  const exitWarmup = () => {
+    setWarmupIds(null);
+    setWarmupIndex(0);
+    setWarmupDone(false);
+  };
+
+  const startVoiceCheck = (mode: "word" | "sentence", targetText: string) => {
+    if (voiceListeningMode === mode) {
+      stopVoiceCheck();
+      return;
+    }
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) {
+      setVoiceCheckError(
+        "Trình duyệt này chưa có nhận diện giọng nói tự động. Gùa dùng nút “Tự thu & nghe lại” bên cạnh hoặc mở bằng Chrome/Edge/Safari nhé.",
+      );
+      return;
+    }
+    stopVoiceCheck();
+    stopAllSpeech();
+    if (micRecording) mediaRecorderRef.current?.stop();
+    setVoiceCheckError("");
+    setVoiceOutcome(null);
+
+    try {
+      const rec = new Ctor();
+      rec.lang = "en-GB";
+      rec.interimResults = false;
+      rec.maxAlternatives = 5;
+      rec.continuous = false;
+      let gotResult = false;
+      rec.onresult = (event) => {
+        gotResult = true;
+        const alternatives: string[] = [];
+        for (let r = 0; r < event.results.length; r++) {
+          const res = event.results[r];
+          for (let a = 0; a < res.length; a++) {
+            const t = res[a]?.transcript?.trim();
+            if (t) alternatives.push(t);
+          }
+        }
+        const evaluated = evaluateSpokenAttempt(
+          phoneme,
+          targetText,
+          alternatives,
+          mode,
+        );
+        setVoiceOutcome({ mode, result: evaluated });
+      };
+      rec.onerror = (event) => {
+        const code = event.error ?? "";
+        if (code === "not-allowed" || code === "service-not-allowed") {
+          setVoiceCheckError(
+            "Chưa có quyền micro. Gùa bấm cho phép micro trên trình duyệt rồi thử lại nhé.",
+          );
+        } else if (code === "no-speech") {
+          setVoiceCheckError(
+            "Chưa nghe thấy tiếng nào — Gùa nói rõ vào micro trong khoảng 3 giây nhé.",
+          );
+        } else if (code !== "aborted") {
+          setVoiceCheckError(
+            "Mạng hoặc micro vừa bị gián đoạn. Gùa bấm thử lại hoặc dùng nút Tự thu & nghe lại nhé.",
+          );
+        }
+        setVoiceListeningMode(null);
+        recognitionRef.current = null;
+      };
+      rec.onend = () => {
+        setVoiceListeningMode(null);
+        recognitionRef.current = null;
+        if (!gotResult) {
+          setVoiceCheckError((prev) =>
+            prev
+              ? prev
+              : "Chưa nhận được tiếng rõ — Gùa bấm nút và đọc to rõ hơn chút nhé.",
+          );
+        }
+      };
+      recognitionRef.current = rec;
+      setVoiceListeningMode(mode);
+      rec.start();
+    } catch {
+      setVoiceListeningMode(null);
+      setVoiceCheckError(
+        "Không khởi động được nhận diện giọng nói. Gùa thử lại hoặc dùng nút Tự thu & nghe lại nhé.",
+      );
+    }
+  };
+
   const toggleMastered = useCallback((id: string) => {
     setMasteredIds((prev) => {
       const next = prev.includes(id)
@@ -391,6 +648,7 @@ export function IpaStudio() {
       const target = findIpaById(id);
       if (!target) return;
       setChartFilter("all");
+      setActiveStageId(null);
       setTab("chart");
       selectPhoneme(target, true);
       window.requestAnimationFrame(() => {
@@ -406,12 +664,16 @@ export function IpaStudio() {
   // Ordered visible phonemes for Prev/Next stepping & keyboard arrows
   const filterList = useCallback(
     (list: readonly IpaPhoneme[]) => {
+      if (activeStage) {
+        const stageSet = new Set(activeStage.phonemeIds);
+        return list.filter((p) => stageSet.has(p.id));
+      }
       if (chartFilter === "tricky") return list.filter((p) => p.trickyForVi);
       if (chartFilter === "remaining")
         return list.filter((p) => !masteredSet.has(p.id));
       return list;
     },
-    [chartFilter, masteredSet],
+    [activeStage, chartFilter, masteredSet],
   );
 
   const visibleMonophthongs = useMemo(
@@ -518,6 +780,7 @@ export function IpaStudio() {
       );
       return;
     }
+    stopVoiceCheck();
     setMicError("");
     stopAllSpeech();
     try {
@@ -622,6 +885,7 @@ export function IpaStudio() {
   }, []);
 
   const openTranscribeTab = () => {
+    stopVoiceCheck();
     setTab("transcribe");
     if (lookupCount === 0 && sentence.trim()) {
       void runTranscribe(sentence);
@@ -746,7 +1010,10 @@ export function IpaStudio() {
           aria-selected={tab === "pairs"}
           aria-controls="ipa-panel-pairs"
           className={`filter ${tab === "pairs" ? "active" : ""}`}
-          onClick={() => setTab("pairs")}
+          onClick={() => {
+            stopVoiceCheck();
+            setTab("pairs");
+          }}
         >
           <Ear size={15} />
           Cặp âm dễ nhầm ({MINIMAL_PAIRS.length})
@@ -771,188 +1038,404 @@ export function IpaStudio() {
         </div>
       )}
 
-      {/* ─────────────────── TAB 1: 44 IPA CHART + STICKY MOUTH STUDIO ─────────────────── */}
+      {/* ─────────────────── TAB 1: BEGINNER ROADMAP + 44 IPA CHART + MOUTH STUDIO ─────────────────── */}
       {tab === "chart" && (
         <div
           id="ipa-panel-chart"
           role="tabpanel"
           aria-labelledby="ipa-tab-chart"
-          className="ipa-studio-layout"
+          className="ipa-chart-panel"
         >
-          <div ref={chartColRef} className="ipa-chart-col">
-            <div className="ipa-chart-toolbar">
-              <div className="ipa-filter-group">
-                <button
-                  type="button"
-                  className={`ipa-mini-pill ${chartFilter === "all" ? "active" : ""}`}
-                  aria-pressed={chartFilter === "all"}
-                  onClick={() => setChartFilter("all")}
-                >
-                  Đủ 44 âm
-                </button>
-                <button
-                  type="button"
-                  className={`ipa-mini-pill ${chartFilter === "tricky" ? "active" : ""}`}
-                  aria-pressed={chartFilter === "tricky"}
-                  onClick={() => setChartFilter("tricky")}
-                >
-                  {TRICKY_VI_PHONEMES.length} âm người Việt hay sai
-                </button>
-                {masteredIds.length > 0 && (
-                  <button
-                    type="button"
-                    className={`ipa-mini-pill ${chartFilter === "remaining" ? "active" : ""}`}
-                    aria-pressed={chartFilter === "remaining"}
-                    onClick={() => setChartFilter("remaining")}
-                  >
-                    Chưa vững ({44 - masteredIds.length})
-                  </button>
-                )}
+          {/* Beginner 5-Stage Roadmap & 3-Sound Daily Warm-Up */}
+          <section
+            className="panel ipa-roadmap-card"
+            aria-label="Lộ trình học IPA không bị ngợp cho người mới"
+          >
+            <div className="ipa-roadmap-head">
+              <div>
+                <h2 className="ipa-roadmap-title">
+                  Chưa biết bắt đầu từ đâu? Học theo từng chặng nhỏ nhé
+                </h2>
+                <p className="ipa-roadmap-sub">
+                  Không cần thuộc cả 44 ký hiệu một lúc — chỉ cần làm quen 3 âm
+                  mỗi ngày (~3 phút), ưu tiên các âm người Việt dễ vấp nhất.
+                </p>
               </div>
-              <div className="ipa-legend" aria-label="Chú thích màu ô âm">
-                <span>
-                  <i className="ipa-swatch is-unvoiced-tile" /> Vô thanh
-                </span>
-                <span>
-                  <i className="ipa-swatch is-voiced-tile" /> Hữu thanh
-                </span>
-                <span>
-                  <i className="ipa-swatch-dot" /> Hay nhầm
-                </span>
-              </div>
+              <button
+                type="button"
+                className="button primary small ipa-warmup-cta"
+                onClick={startDailyWarmup}
+              >
+                <Sparkles size={15} />
+                Luyện nhanh 3 âm hôm nay
+                <ArrowRight size={14} />
+              </button>
             </div>
 
-            {orderedVisible.length === 0 ? (
-              <section className="panel empty-state">
-                <CheckCircle2 size={36} />
-                <h2>Gùa đã đánh dấu vững toàn bộ 44 âm IPA!</h2>
-                <p>
-                  Gùa có thể chuyển sang tab “Cặp âm dễ nhầm” hoặc “Tra phiên âm
-                  câu nói” để luyện ghép vào câu Speaking VSTEP thực tế nhé.
-                </p>
+            <div
+              className="ipa-stage-pills"
+              role="group"
+              aria-label="Chọn chặng học phát âm IPA"
+            >
+              {roadmapProgress.map(
+                ({ stage, done, total, completed, nextPhonemeId }) => {
+                  const selectedStage = activeStageId === stage.id;
+                  return (
+                    <button
+                      key={stage.id}
+                      type="button"
+                      className={`ipa-stage-pill ${selectedStage ? "active" : ""} ${completed ? "is-complete" : ""}`}
+                      aria-pressed={selectedStage}
+                      onClick={() => {
+                        if (selectedStage) {
+                          setActiveStageId(null);
+                        } else {
+                          setActiveStageId(stage.id);
+                          setChartFilter("all");
+                          const nextInStage = findIpaById(nextPhonemeId);
+                          if (nextInStage) selectPhoneme(nextInStage, false);
+                        }
+                      }}
+                    >
+                      <span className="ipa-stage-top">
+                        <span className="ipa-stage-badge">
+                          Chặng {stage.order}
+                        </span>
+                        <span className="ipa-stage-count">
+                          {completed ? (
+                            <Check
+                              size={12}
+                              strokeWidth={3}
+                              aria-hidden="true"
+                            />
+                          ) : null}
+                          {done}/{total}
+                        </span>
+                      </span>
+                      <strong className="ipa-stage-name">
+                        {stage.shortTitle}
+                      </strong>
+                      <span className="ipa-stage-bar" aria-hidden="true">
+                        <span
+                          className="ipa-stage-fill"
+                          style={{
+                            width: `${Math.round((done / total) * 100)}%`,
+                          }}
+                        />
+                      </span>
+                    </button>
+                  );
+                },
+              )}
+            </div>
+
+            {activeStage && (
+              <div className="ipa-stage-active-bar">
+                <span>
+                  <strong>{activeStage.title}:</strong> {activeStage.subtitle} (
+                  {activeStage.minutes} phút)
+                </span>
                 <button
                   type="button"
-                  className="button primary small"
-                  onClick={() => setChartFilter("all")}
+                  className="ipa-mini-reset"
+                  onClick={() => setActiveStageId(null)}
                 >
-                  Xem lại đủ 44 âm
+                  Hiện lại đủ 44 âm
                 </button>
-              </section>
-            ) : (
-              <>
-                {visibleMonophthongs.length > 0 && (
-                  <section className="panel ipa-group-card">
-                    <div className="ipa-group-head">
-                      <h2>Nguyên âm đơn</h2>
-                      <span>
-                        {visibleMonophthongs.length} âm · luôn rung dây thanh
-                      </span>
-                    </div>
-                    <div className="ipa-grid ipa-grid-vowels">
-                      {visibleMonophthongs.map(renderTile)}
-                    </div>
-                  </section>
-                )}
-
-                {visibleDiphthongs.length > 0 && (
-                  <section className="panel ipa-group-card">
-                    <div className="ipa-group-head">
-                      <h2>Nguyên âm đôi</h2>
-                      <span>
-                        {visibleDiphthongs.length} âm · lướt mượt 2 khẩu hình
-                      </span>
-                    </div>
-                    <div className="ipa-grid ipa-grid-diphthongs">
-                      {visibleDiphthongs.map(renderTile)}
-                    </div>
-                  </section>
-                )}
-
-                {visibleConsonants.length > 0 && (
-                  <section className="panel ipa-group-card">
-                    <div className="ipa-group-head">
-                      <h2>Phụ âm</h2>
-                      <span>
-                        {visibleConsonants.length} âm · xếp theo cặp vô thanh /
-                        hữu thanh
-                      </span>
-                    </div>
-                    <div className="ipa-grid ipa-grid-consonants">
-                      {visibleConsonants.map(renderTile)}
-                    </div>
-                  </section>
-                )}
-              </>
+              </div>
             )}
-          </div>
 
-          <aside
-            ref={detailPanelRef}
-            className="panel ipa-detail-col"
-            aria-label="Mô phỏng khẩu hình và cách phát âm chi tiết"
-          >
-            <div className="ipa-detail-head">
-              <div className="ipa-detail-title">
-                <span className="ipa-hero-symbol" lang="en">
-                  /{phoneme.symbol}/
-                </span>
-                <div>
-                  <h2>
-                    <span lang="en">{phoneme.anchor.word}</span>{" "}
-                    <span className="ipa-anchor-ipa" lang="en">
-                      {phoneme.anchor.ipa}
-                    </span>
-                  </h2>
-                  <p className="ipa-detail-sub">
-                    {phoneme.anchor.meaning} · {phoneme.category}
-                  </p>
+            {warmupIds && (
+              <div className="ipa-warmup-banner" role="status">
+                {warmupDone ? (
+                  <div className="ipa-warmup-done">
+                    <div className="ipa-warmup-done-text">
+                      <CheckCircle2 size={18} aria-hidden="true" />
+                      <div>
+                        <strong>
+                          Tuyệt vời! Gùa vừa luyện xong cả 3 âm của lượt hôm nay
+                          rồi!
+                        </strong>
+                        <p>
+                          Mỗi ngày đều đặn 3 phút là đủ để miệng quen khẩu hình
+                          mà không hề mệt.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="ipa-warmup-actions">
+                      <button
+                        type="button"
+                        className="button primary small"
+                        onClick={startDailyWarmup}
+                      >
+                        Luyện thêm 3 âm nữa
+                      </button>
+                      <button
+                        type="button"
+                        className="button ghost small"
+                        onClick={exitWarmup}
+                      >
+                        Đóng gợi ý
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="ipa-warmup-active">
+                    <div className="ipa-warmup-info">
+                      <span className="ipa-warmup-kicker">
+                        Lượt luyện nhanh · Âm {warmupIndex + 1}/
+                        {warmupIds.length}
+                      </span>
+                      <div className="ipa-warmup-chips">
+                        {warmupIds.map((id, idx) => {
+                          const item = findIpaById(id);
+                          if (!item) return null;
+                          const isCurrent = idx === warmupIndex;
+                          const isDoneChip = masteredSet.has(id);
+                          return (
+                            <button
+                              key={id}
+                              type="button"
+                              className={`ipa-warmup-chip ${isCurrent ? "active" : ""} ${isDoneChip ? "is-mastered" : ""}`}
+                              aria-current={isCurrent ? "step" : undefined}
+                              onClick={() => {
+                                setWarmupIndex(idx);
+                                selectPhoneme(item, true, true);
+                              }}
+                            >
+                              <span lang="en">/{item.symbol}/</span>
+                              <span>{item.anchor.word}</span>
+                              {isDoneChip && (
+                                <Check
+                                  size={11}
+                                  strokeWidth={3}
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div className="ipa-warmup-actions">
+                      <button
+                        type="button"
+                        className="button primary small"
+                        onClick={advanceWarmup}
+                      >
+                        {warmupIndex + 1 >= warmupIds.length
+                          ? "Hoàn thành lượt 3 âm"
+                          : "Qua âm tiếp theo"}
+                        <ArrowRight size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="button ghost small"
+                        onClick={exitWarmup}
+                      >
+                        Thoát lượt
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+
+          <div className="ipa-studio-layout">
+            <div ref={chartColRef} className="ipa-chart-col">
+              <div className="ipa-chart-toolbar">
+                <div className="ipa-filter-group">
+                  <button
+                    type="button"
+                    className={`ipa-mini-pill ${!activeStageId && chartFilter === "all" ? "active" : ""}`}
+                    aria-pressed={!activeStageId && chartFilter === "all"}
+                    onClick={() => {
+                      setActiveStageId(null);
+                      setChartFilter("all");
+                    }}
+                  >
+                    Đủ 44 âm
+                  </button>
+                  <button
+                    type="button"
+                    className={`ipa-mini-pill ${!activeStageId && chartFilter === "tricky" ? "active" : ""}`}
+                    aria-pressed={!activeStageId && chartFilter === "tricky"}
+                    onClick={() => {
+                      setActiveStageId(null);
+                      setChartFilter("tricky");
+                    }}
+                  >
+                    {TRICKY_VI_PHONEMES.length} âm người Việt hay sai
+                  </button>
+                  {masteredIds.length > 0 && (
+                    <button
+                      type="button"
+                      className={`ipa-mini-pill ${!activeStageId && chartFilter === "remaining" ? "active" : ""}`}
+                      aria-pressed={
+                        !activeStageId && chartFilter === "remaining"
+                      }
+                      onClick={() => {
+                        setActiveStageId(null);
+                        setChartFilter("remaining");
+                      }}
+                    >
+                      Chưa vững ({44 - masteredIds.length})
+                    </button>
+                  )}
+                </div>
+                <div className="ipa-legend" aria-label="Chú thích màu ô âm">
+                  <span>
+                    <i className="ipa-swatch is-unvoiced-tile" /> Vô thanh
+                  </span>
+                  <span>
+                    <i className="ipa-swatch is-voiced-tile" /> Hữu thanh
+                  </span>
+                  <span>
+                    <i className="ipa-swatch-dot" /> Hay nhầm
+                  </span>
                 </div>
               </div>
-              <div className="ipa-detail-tools">
-                <button
-                  type="button"
-                  className="ipa-back-to-chart"
-                  onClick={() => {
-                    chartColRef.current?.scrollIntoView({
-                      behavior: "smooth",
-                      block: "start",
-                    });
-                  }}
-                >
-                  <ArrowUp size={13} />
-                  Chọn âm khác
-                </button>
-                <div
-                  className="ipa-step-nav"
-                  aria-label="Chuyển nhanh giữa các âm"
-                >
+
+              {orderedVisible.length === 0 ? (
+                <section className="panel empty-state">
+                  <CheckCircle2 size={36} />
+                  <h2>Gùa đã đánh dấu vững toàn bộ 44 âm IPA!</h2>
+                  <p>
+                    Gùa có thể chuyển sang tab “Cặp âm dễ nhầm” hoặc “Tra phiên
+                    âm câu nói” để luyện ghép vào câu Speaking VSTEP thực tế
+                    nhé.
+                  </p>
                   <button
                     type="button"
-                    className="ipa-step-btn"
-                    aria-label="Âm trước (mũi tên trái)"
-                    onClick={() => stepPhoneme(-1)}
+                    className="button primary small"
+                    onClick={() => {
+                      setActiveStageId(null);
+                      setChartFilter("all");
+                    }}
                   >
-                    <ChevronLeft size={15} />
+                    Xem lại đủ 44 âm
                   </button>
+                </section>
+              ) : (
+                <>
+                  {visibleMonophthongs.length > 0 && (
+                    <section className="panel ipa-group-card">
+                      <div className="ipa-group-head">
+                        <h2>Nguyên âm đơn</h2>
+                        <span>
+                          {visibleMonophthongs.length} âm · luôn rung dây thanh
+                        </span>
+                      </div>
+                      <div className="ipa-grid ipa-grid-vowels">
+                        {visibleMonophthongs.map(renderTile)}
+                      </div>
+                    </section>
+                  )}
+
+                  {visibleDiphthongs.length > 0 && (
+                    <section className="panel ipa-group-card">
+                      <div className="ipa-group-head">
+                        <h2>Nguyên âm đôi</h2>
+                        <span>
+                          {visibleDiphthongs.length} âm · lướt mượt 2 khẩu hình
+                        </span>
+                      </div>
+                      <div className="ipa-grid ipa-grid-diphthongs">
+                        {visibleDiphthongs.map(renderTile)}
+                      </div>
+                    </section>
+                  )}
+
+                  {visibleConsonants.length > 0 && (
+                    <section className="panel ipa-group-card">
+                      <div className="ipa-group-head">
+                        <h2>Phụ âm</h2>
+                        <span>
+                          {visibleConsonants.length} âm · xếp theo cặp vô thanh
+                          / hữu thanh
+                        </span>
+                      </div>
+                      <div className="ipa-grid ipa-grid-consonants">
+                        {visibleConsonants.map(renderTile)}
+                      </div>
+                    </section>
+                  )}
+                </>
+              )}
+            </div>
+
+            <aside
+              ref={detailPanelRef}
+              className="panel ipa-detail-col"
+              aria-label="Mô phỏng khẩu hình và cách phát âm chi tiết"
+            >
+              <div className="ipa-detail-head">
+                <div className="ipa-detail-title">
+                  <span className="ipa-hero-symbol" lang="en">
+                    /{phoneme.symbol}/
+                  </span>
+                  <div>
+                    <h2>
+                      <span lang="en">{phoneme.anchor.word}</span>{" "}
+                      <span className="ipa-anchor-ipa" lang="en">
+                        {phoneme.anchor.ipa}
+                      </span>
+                    </h2>
+                    <p className="ipa-detail-sub">
+                      {phoneme.anchor.meaning} · {phoneme.category}
+                    </p>
+                  </div>
+                </div>
+                <div className="ipa-detail-tools">
                   <button
                     type="button"
-                    className="ipa-step-btn"
-                    aria-label="Âm tiếp theo (mũi tên phải)"
-                    onClick={() => stepPhoneme(1)}
+                    className="ipa-back-to-chart"
+                    onClick={() => {
+                      chartColRef.current?.scrollIntoView({
+                        behavior: "smooth",
+                        block: "start",
+                      });
+                    }}
                   >
-                    <ChevronRight size={15} />
+                    <ArrowUp size={13} />
+                    Chọn âm khác
+                  </button>
+                  <div
+                    className="ipa-step-nav"
+                    aria-label="Chuyển nhanh giữa các âm"
+                  >
+                    <button
+                      type="button"
+                      className="ipa-step-btn"
+                      aria-label="Âm trước (mũi tên trái)"
+                      onClick={() => stepPhoneme(-1)}
+                    >
+                      <ChevronLeft size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      className="ipa-step-btn"
+                      aria-label="Âm tiếp theo (mũi tên phải)"
+                      onClick={() => stepPhoneme(1)}
+                    >
+                      <ChevronRight size={15} />
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    className={`ipa-master-toggle ${isMastered ? "active" : ""}`}
+                    aria-pressed={isMastered}
+                    onClick={() => toggleMastered(phoneme.id)}
+                  >
+                    <Check size={13} />
+                    {isMastered ? "Đã vững âm này" : "Đánh dấu đã vững"}
                   </button>
                 </div>
-                <button
-                  type="button"
-                  className={`ipa-master-toggle ${isMastered ? "active" : ""}`}
-                  aria-pressed={isMastered}
-                  onClick={() => toggleMastered(phoneme.id)}
-                >
-                  <Check size={13} />
-                  {isMastered ? "Đã vững âm này" : "Đánh dấu đã vững"}
-                </button>
-                {counterpart && (
+              </div>
+
+              {counterpart && (
+                <div className="ipa-pair-strip">
                   <button
                     type="button"
                     className="ipa-pair-jump"
@@ -961,230 +1444,439 @@ export function IpaStudio() {
                     <ArrowLeftRight size={14} />
                     So với /{counterpart.symbol}/ ({counterpart.anchor.word})
                   </button>
+                  <button
+                    type="button"
+                    className="ipa-pair-listen"
+                    onClick={() =>
+                      speakMinimalPair(
+                        phoneme.anchor.word,
+                        counterpart.anchor.word,
+                      )
+                    }
+                  >
+                    <Ear size={13} />
+                    Nghe cặp /{phoneme.symbol}/ ↔ /{counterpart.symbol}/
+                  </button>
+                </div>
+              )}
+
+              {/* Plain-Vietnamese sound bridge — zero phonetics jargon */}
+              <div className="ipa-vi-bridge">
+                <Lightbulb size={16} aria-hidden="true" />
+                <p>
+                  <strong>Nghe gần giống gì?</strong> {coach.viBridge}
+                </p>
+              </div>
+
+              {/* Animated Sagittal Vocal Tract SVG */}
+              <IpaMouthSvg
+                phoneme={phoneme}
+                progress={animProgress}
+                playing={playingAnim}
+              />
+
+              {/* Controls: Play + Speed + Interactive Scrubbing Timeline */}
+              <div className="ipa-controls-card">
+                <div className="ipa-controls-row">
+                  <button
+                    type="button"
+                    className="button primary small"
+                    onClick={() => playPhonemeDemo(phoneme)}
+                  >
+                    <Play size={15} />
+                    Nghe &amp; xem khẩu hình
+                  </button>
+                  <div
+                    className="ipa-speed-group"
+                    role="group"
+                    aria-label="Tốc độ đọc mẫu"
+                  >
+                    {SPEEDS.map((value) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className={`ipa-speed-btn ${speed === value ? "active" : ""}`}
+                        aria-pressed={speed === value}
+                        onClick={() => {
+                          setSpeed(value);
+                          playPhonemeDemo(phoneme, value);
+                        }}
+                      >
+                        {value}x
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="ipa-progress-wrap">
+                  <input
+                    type="range"
+                    className="ipa-scrubber"
+                    min={0}
+                    max={100}
+                    value={Math.round(animProgress * 100)}
+                    style={
+                      {
+                        "--scrubber-pct": `${Math.round(animProgress * 100)}%`,
+                      } as React.CSSProperties
+                    }
+                    aria-label="Kéo để xem từng khung hình chuyển động miệng"
+                    onChange={(event) => {
+                      stopAnimation();
+                      setAnimProgress(Number(event.target.value) / 100);
+                    }}
+                  />
+                  <div
+                    className="ipa-phase-pills"
+                    role="group"
+                    aria-label="Chọn nhanh pha phát âm"
+                  >
+                    {PHASE_STOPS.map((stop, idx) => (
+                      <button
+                        key={stop.label}
+                        type="button"
+                        className={`ipa-phase-btn ${activePhaseIndex === idx ? "active" : ""}`}
+                        aria-label={stop.label}
+                        aria-pressed={activePhaseIndex === idx}
+                        onClick={() => {
+                          stopAnimation();
+                          setAnimProgress(stop.value);
+                        }}
+                      >
+                        <span className="ipa-phase-num" aria-hidden="true">
+                          {stop.num}
+                        </span>
+                        <span className="ipa-phase-name" aria-hidden="true">
+                          {stop.name}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="ipa-phase-caption" aria-live="polite">
+                    <strong>Pha {activePhaseIndex + 1}/3:</strong>{" "}
+                    {activePhaseText}
+                  </p>
+                </div>
+              </div>
+
+              {/* Tactile 3-second hand check + real-time voice checker + self-record fallback */}
+              <div className="ipa-voice-card">
+                <div className="ipa-hand-check">
+                  <span className="ipa-hand-icon">
+                    <HandCheckIcon kind={coach.handCheck.kind} />
+                  </span>
+                  <div>
+                    <strong>
+                      Tự kiểm tra 3 giây · {coach.handCheck.label}
+                    </strong>
+                    <p>{coach.handCheck.cue}</p>
+                  </div>
+                </div>
+
+                <div className="ipa-voice-practice">
+                  <div className="ipa-voice-words-row">
+                    <span className="ipa-voice-label">Chọn từ nói thử:</span>
+                    <div className="ipa-voice-words">
+                      {phoneme.examples.map((ex) => (
+                        <button
+                          key={ex.word}
+                          type="button"
+                          className={`ipa-voice-word-chip ${activePracticeWord === ex.word ? "active" : ""}`}
+                          aria-pressed={activePracticeWord === ex.word}
+                          onClick={() => {
+                            setVoiceTargetWord(ex.word);
+                            setVoiceOutcome(null);
+                            setVoiceCheckError("");
+                            speakText(ex.word);
+                          }}
+                        >
+                          <span lang="en">{ex.word}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="ipa-voice-actions">
+                    {speechCheckSupported && (
+                      <button
+                        type="button"
+                        className={`button primary small ${voiceListeningMode === "word" ? "is-listening" : ""}`}
+                        onClick={() =>
+                          startVoiceCheck("word", activePracticeWord)
+                        }
+                      >
+                        {voiceListeningMode === "word" ? (
+                          <Square size={14} />
+                        ) : (
+                          <Mic size={14} />
+                        )}
+                        {voiceListeningMode === "word"
+                          ? "Đang nghe Gùa đọc… (bấm để dừng)"
+                          : `Nói thử “${activePracticeWord}” để Mây nghe`}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className={`button secondary small ${micRecording ? "is-recording" : ""}`}
+                      onClick={toggleMicCheck}
+                    >
+                      {micRecording ? <Square size={14} /> : <Mic size={14} />}
+                      {micRecording ? "Dừng ghi âm" : "Tự thu & nghe lại"}
+                    </button>
+                  </div>
+
+                  {!speechCheckSupported && (
+                    <p className="ipa-mic-hint">
+                      Trình duyệt này chưa có nhận diện giọng nói tự động — Gùa
+                      bấm “Tự thu &amp; nghe lại” để tự so giọng nhé
+                      (Chrome/Edge sẽ có thêm nút Mây nghe chấm ngay).
+                    </p>
+                  )}
+
+                  {voiceCheckError && (
+                    <p className="ipa-mic-error" role="alert">
+                      {voiceCheckError}
+                    </p>
+                  )}
+
+                  {voiceOutcome?.mode === "word" && (
+                    <div
+                      className={`ipa-voice-feedback is-${voiceOutcome.result.status}`}
+                      role="status"
+                    >
+                      {voiceOutcome.result.status === "matched" ? (
+                        <CheckCircle2 size={17} aria-hidden="true" />
+                      ) : (
+                        <Lightbulb size={17} aria-hidden="true" />
+                      )}
+                      <div className="ipa-voice-feedback-body">
+                        <strong>{voiceOutcome.result.headline}</strong>
+                        <p>{voiceOutcome.result.guidance}</p>
+                        {voiceOutcome.result.status === "matched" &&
+                          !isMastered && (
+                            <button
+                              type="button"
+                              className="ipa-voice-master-btn"
+                              onClick={() => toggleMastered(phoneme.id)}
+                            >
+                              <Check size={13} />
+                              Lưu âm /{phoneme.symbol}/ đã vững
+                            </button>
+                          )}
+                      </div>
+                    </div>
+                  )}
+
+                  {micUrl ? (
+                    <audio
+                      className="ipa-mic-audio"
+                      controls
+                      src={micUrl}
+                      aria-label="Bản tự đọc thử của bạn"
+                    />
+                  ) : (
+                    speechCheckSupported &&
+                    !voiceOutcome && (
+                      <span className="ipa-mic-hint">
+                        Mây nghe trực tiếp trên trình duyệt (không lưu âm
+                        thanh). Phím R nghe lại, ←/→ đổi âm.
+                      </span>
+                    )
+                  )}
+                  {micError && (
+                    <p className="ipa-mic-error" role="alert">
+                      {micError}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Everyday VSTEP Mini-Sentence Shadowing */}
+              <div className="ipa-shadow-card">
+                <div className="ipa-shadow-head">
+                  <h3>Ghép vào câu VSTEP ngắn</h3>
+                  <span className="ipa-shadow-tag">Nói theo (Shadowing)</span>
+                </div>
+                <p className="ipa-shadow-text" lang="en">
+                  {renderHighlightedSentence(
+                    coach.miniSentence.text,
+                    coach.miniSentence.focusWords,
+                  )}
+                </p>
+                <p className="ipa-shadow-vi">{coach.miniSentence.vi}</p>
+                <div className="ipa-shadow-actions">
+                  <button
+                    type="button"
+                    className="button secondary small"
+                    onClick={() => speakText(coach.miniSentence.text, 0.7)}
+                  >
+                    <Volume2 size={14} />
+                    Nghe chậm 0.7x
+                  </button>
+                  <button
+                    type="button"
+                    className="button secondary small"
+                    onClick={() => speakText(coach.miniSentence.text, 1)}
+                  >
+                    <Play size={14} />
+                    Nghe tự nhiên 1x
+                  </button>
+                  {speechCheckSupported && (
+                    <button
+                      type="button"
+                      className={`button ghost small ipa-shadow-speak-btn ${voiceListeningMode === "sentence" ? "is-listening" : ""}`}
+                      onClick={() =>
+                        startVoiceCheck("sentence", coach.miniSentence.text)
+                      }
+                    >
+                      {voiceListeningMode === "sentence" ? (
+                        <Square size={14} />
+                      ) : (
+                        <Mic size={14} />
+                      )}
+                      {voiceListeningMode === "sentence"
+                        ? "Đang nghe câu…"
+                        : "Nói theo câu này"}
+                    </button>
+                  )}
+                </div>
+                {voiceOutcome?.mode === "sentence" && (
+                  <div
+                    className={`ipa-voice-feedback is-${voiceOutcome.result.status}`}
+                    role="status"
+                  >
+                    {voiceOutcome.result.status === "matched" ? (
+                      <CheckCircle2 size={17} aria-hidden="true" />
+                    ) : (
+                      <Lightbulb size={17} aria-hidden="true" />
+                    )}
+                    <div className="ipa-voice-feedback-body">
+                      <strong>{voiceOutcome.result.headline}</strong>
+                      <p>{voiceOutcome.result.guidance}</p>
+                    </div>
+                  </div>
                 )}
               </div>
-            </div>
 
-            {/* Animated Sagittal Vocal Tract SVG */}
-            <IpaMouthSvg
-              phoneme={phoneme}
-              progress={animProgress}
-              playing={playingAnim}
-            />
-
-            {/* Controls: Play + Speed + Interactive Scrubbing Timeline */}
-            <div className="ipa-controls-card">
-              <div className="ipa-controls-row">
-                <button
-                  type="button"
-                  className="button primary small"
-                  onClick={() => playPhonemeDemo(phoneme)}
-                >
-                  <Play size={15} />
-                  Nghe &amp; xem khẩu hình
-                </button>
-                <div
-                  className="ipa-speed-group"
-                  role="group"
-                  aria-label="Tốc độ đọc mẫu"
-                >
-                  {SPEEDS.map((value) => (
-                    <button
-                      key={value}
-                      type="button"
-                      className={`ipa-speed-btn ${speed === value ? "active" : ""}`}
-                      aria-pressed={speed === value}
-                      onClick={() => {
-                        setSpeed(value);
-                        playPhonemeDemo(phoneme, value);
-                      }}
-                    >
-                      {value}x
-                    </button>
-                  ))}
-                </div>
+              {/* Targeted Vietnamese L1 tip */}
+              <div className="ipa-vi-tip">
+                <h3>Mẹo tránh lỗi người Việt hay gặp</h3>
+                <p>{phoneme.viTip}</p>
               </div>
-              <div className="ipa-progress-wrap">
-                <input
-                  type="range"
-                  className="ipa-scrubber"
-                  min={0}
-                  max={100}
-                  value={Math.round(animProgress * 100)}
-                  style={
-                    {
-                      "--scrubber-pct": `${Math.round(animProgress * 100)}%`,
-                    } as React.CSSProperties
-                  }
-                  aria-label="Kéo để xem từng khung hình chuyển động miệng"
-                  onChange={(event) => {
-                    stopAnimation();
-                    setAnimProgress(Number(event.target.value) / 100);
-                  }}
-                />
-                <div
-                  className="ipa-phase-pills"
-                  role="group"
-                  aria-label="Chọn nhanh pha phát âm"
-                >
-                  {PHASE_STOPS.map((stop, idx) => (
-                    <button
-                      key={stop.label}
-                      type="button"
-                      className={`ipa-phase-btn ${activePhaseIndex === idx ? "active" : ""}`}
-                      aria-label={stop.label}
-                      aria-pressed={activePhaseIndex === idx}
-                      onClick={() => {
-                        stopAnimation();
-                        setAnimProgress(stop.value);
-                      }}
-                    >
-                      <span className="ipa-phase-num" aria-hidden="true">
-                        {stop.num}
-                      </span>
-                      <span className="ipa-phase-name" aria-hidden="true">
-                        {stop.name}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-                <p className="ipa-phase-caption" aria-live="polite">
-                  <strong>Pha {activePhaseIndex + 1}/3:</strong>{" "}
-                  {activePhaseText}
-                </p>
-              </div>
-            </div>
 
-            {/* Ephemeral self-check mic compare */}
-            <div className="ipa-mic-bar">
-              <button
-                type="button"
-                className={`button secondary small ${micRecording ? "is-recording" : ""}`}
-                onClick={toggleMicCheck}
-              >
-                {micRecording ? <Square size={14} /> : <Mic size={14} />}
-                {micRecording ? "Dừng ghi âm" : "Tự đọc thử & nghe lại"}
-              </button>
-              {micUrl ? (
-                <audio
-                  className="ipa-mic-audio"
-                  controls
-                  src={micUrl}
-                  aria-label="Bản tự đọc thử của bạn"
-                />
-              ) : (
-                <span className="ipa-mic-hint">
-                  Ghi nhanh vài giây để tự so giọng (không lưu vào bộ nhớ máy).
-                  Phím R nghe lại, ←/→ đổi âm.
-                </span>
-              )}
-              {micError && (
-                <p className="ipa-mic-error" role="alert">
-                  {micError}
-                </p>
-              )}
-            </div>
-
-            {/* 3-step articulation guide */}
-            <div className="ipa-section">
-              <h3>Cách đặt miệng chuẩn</h3>
-              <ol className="ipa-steps-list">
-                {phoneme.steps.map((step, index) => (
-                  <li key={index}>{step}</li>
-                ))}
-              </ol>
-            </div>
-
-            {/* Targeted Vietnamese L1 tip */}
-            <div className="ipa-vi-tip">
-              <h3>Mẹo tránh lỗi người Việt hay gặp</h3>
-              <p>{phoneme.viTip}</p>
-            </div>
-
-            {/* Common spelling clues */}
-            <div className="ipa-section">
-              <h3>Dấu hiệu mặt chữ hay gặp</h3>
-              <div className="ipa-spelling-chips">
-                {phoneme.spellings.map((pattern) => (
-                  <span key={pattern} className="ipa-spelling-chip">
-                    {pattern}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            {/* Clickable example words */}
-            <div className="ipa-section">
-              <h3>Từ mẫu — chạm để nghe</h3>
-              <div className="ipa-example-grid">
-                {phoneme.examples.map((ex) => {
-                  const speakingNow = activeSpokenWord === ex.word;
-                  return (
-                    <button
-                      key={ex.word}
-                      type="button"
-                      className={`ipa-example-btn ${speakingNow ? "is-speaking" : ""}`}
-                      onClick={() => {
-                        runMouthAnimation(speed);
-                        speakText(ex.word);
-                      }}
-                    >
-                      <span className="ipa-example-top">
-                        <strong lang="en">
-                          {renderHighlightedWord(ex.word, ex.highlight)}
-                        </strong>
-                        <Volume2 size={14} />
-                      </span>
-                      <span className="ipa-example-ipa" lang="en">
-                        {ex.ipa}
-                      </span>
-                      <span className="ipa-example-vi">{ex.meaning}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Words from Mây's VSTEP vocabulary deck (including Gùa's custom words) */}
-            {matchedVocab.length > 0 && (
+              {/* Clickable example words */}
               <div className="ipa-section">
-                <h3>Từ VSTEP trong Vườn từ Mây có âm /{phoneme.symbol}/</h3>
-                <div className="ipa-vocab-chips">
-                  {matchedVocab.map((card) => (
-                    <button
-                      key={card.id}
-                      type="button"
-                      className="ipa-vocab-chip"
-                      onClick={() => speakText(card.word)}
-                    >
-                      <Volume2 size={13} />
-                      <strong lang="en">{card.word}</strong>
-                      <span className="ipa-vocab-ipa" lang="en">
-                        {card.ipa}
-                      </span>
-                      <span className="ipa-vocab-meaning">
-                        · {card.meaning}
-                      </span>
-                    </button>
-                  ))}
+                <h3>Từ mẫu — chạm để nghe</h3>
+                <div className="ipa-example-grid">
+                  {phoneme.examples.map((ex) => {
+                    const speakingNow = activeSpokenWord === ex.word;
+                    return (
+                      <button
+                        key={ex.word}
+                        type="button"
+                        className={`ipa-example-btn ${speakingNow ? "is-speaking" : ""}`}
+                        onClick={() => {
+                          setVoiceTargetWord(ex.word);
+                          runMouthAnimation(speed);
+                          speakText(ex.word);
+                        }}
+                      >
+                        <span className="ipa-example-top">
+                          <strong lang="en">
+                            {renderHighlightedWord(ex.word, ex.highlight)}
+                          </strong>
+                          <Volume2 size={14} />
+                        </span>
+                        <span className="ipa-example-ipa" lang="en">
+                          {ex.ipa}
+                        </span>
+                        <span className="ipa-example-vi">{ex.meaning}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
-            )}
 
-            {/* External BBC Learning English video link (zero iframe to respect strict CSP) */}
-            <div className="ipa-external-row">
-              <a
-                className="text-link"
-                href={bbcUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Xem video bản xứ (BBC Learning English) cho âm /{phoneme.symbol}
-                /
-                <ArrowUpRight size={14} />
-              </a>
-            </div>
-          </aside>
+              {/* Collapsible deeper reference to keep the studio calm and uncluttered */}
+              <details className="ipa-more-details">
+                <summary className="ipa-more-summary">
+                  <ChevronRight
+                    size={15}
+                    className="ipa-more-chevron"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    Xem chi tiết: cách đặt miệng 3 bước, dấu hiệu mặt chữ &amp;
+                    từ vựng VSTEP
+                  </span>
+                </summary>
+                <div className="ipa-more-body">
+                  {/* 3-step articulation guide */}
+                  <div className="ipa-section">
+                    <h3>Cách đặt miệng chuẩn</h3>
+                    <ol className="ipa-steps-list">
+                      {phoneme.steps.map((step, index) => (
+                        <li key={index}>{step}</li>
+                      ))}
+                    </ol>
+                  </div>
+
+                  {/* Common spelling clues */}
+                  <div className="ipa-section">
+                    <h3>Dấu hiệu mặt chữ hay gặp</h3>
+                    <div className="ipa-spelling-chips">
+                      {phoneme.spellings.map((pattern) => (
+                        <span key={pattern} className="ipa-spelling-chip">
+                          {pattern}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Words from Mây's VSTEP vocabulary deck (including Gùa's custom words) */}
+                  {matchedVocab.length > 0 && (
+                    <div className="ipa-section">
+                      <h3>
+                        Từ VSTEP trong Vườn từ Mây có âm /{phoneme.symbol}/
+                      </h3>
+                      <div className="ipa-vocab-chips">
+                        {matchedVocab.map((card) => (
+                          <button
+                            key={card.id}
+                            type="button"
+                            className="ipa-vocab-chip"
+                            onClick={() => speakText(card.word)}
+                          >
+                            <Volume2 size={13} />
+                            <strong lang="en">{card.word}</strong>
+                            <span className="ipa-vocab-ipa" lang="en">
+                              {card.ipa}
+                            </span>
+                            <span className="ipa-vocab-meaning">
+                              · {card.meaning}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* External BBC Learning English video link (zero iframe to respect strict CSP) */}
+                  <div className="ipa-external-row">
+                    <a
+                      className="text-link"
+                      href={bbcUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Xem video bản xứ (BBC Learning English) cho âm /
+                      {phoneme.symbol}/
+                      <ArrowUpRight size={14} />
+                    </a>
+                  </div>
+                </div>
+              </details>
+            </aside>
+          </div>
         </div>
       )}
 
