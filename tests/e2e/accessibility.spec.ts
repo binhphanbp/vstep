@@ -20,6 +20,7 @@ test("main learning surfaces have no accessibility violations, with every sectio
     "/practice/reading-cafe",
     "/practice/writing-email",
     "/vocabulary",
+    "/ipa",
     "/progress",
     "/offline",
     "/khong-co-trang-nay",

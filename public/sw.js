@@ -60,6 +60,7 @@ const PRECACHE = [
   "/exam",
   "/papers",
   "/vocabulary",
+  "/ipa",
   "/mistakes",
   "/notes",
   "/progress",

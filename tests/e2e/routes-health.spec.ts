@@ -16,6 +16,7 @@ const routes = [
   "/journey",
   "/practice",
   "/vocabulary",
+  "/ipa",
   "/mistakes",
   "/notes",
   "/papers",

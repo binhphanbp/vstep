@@ -2,7 +2,13 @@ export const TOUR_STORAGE_KEY = "may-tour-v1";
 export const TOUR_OPEN_EVENT = "may:open-tour";
 
 export type TourId =
-  "home" | "lesson" | "practice-lib" | "papers" | "vocabulary" | "workspace";
+  | "home"
+  | "lesson"
+  | "practice-lib"
+  | "papers"
+  | "vocabulary"
+  | "ipa"
+  | "workspace";
 
 export type TourPlacement = "bottom" | "top" | "right" | "left" | "center";
 export type MascotPose = "wave" | "listen" | "sprout" | "sparkle";
@@ -275,6 +281,36 @@ export const TOURS: Record<TourId, TourDefinition> = {
       },
     ],
   },
+  ipa: {
+    id: "ipa",
+    label: "Luyện phát âm với bảng 44 âm IPA",
+    steps: [
+      {
+        id: "ipa-chart",
+        selectors: [".ipa-chart-col", ".ipa-tabs"],
+        preferred: "right",
+        pose: "listen",
+        title: "Chạm từng âm hoặc lọc 16 âm hay sai",
+        body: "44 âm tiếng Anh được chia rõ 3 nhóm Nguyên âm đơn, Nguyên âm đôi và Phụ âm vô/hữu thanh. Gùa bấm “16 âm người Việt hay sai” để tập trung sửa nhanh những âm dễ vấp nhất nhé.",
+      },
+      {
+        id: "ipa-mouth",
+        selectors: [".ipa-detail-col", ".ipa-mouth-stage"],
+        preferred: "left",
+        pose: "sprout",
+        title: "Khẩu hình động, tờ giấy & tự ghi âm so giọng",
+        body: "Sơ đồ mặt cắt cho thấy rõ vị trí lưỡi, ngạc mềm và dây thanh rung hay đứng yên. Gùa có thể chỉnh tốc độ chậm 0.5x rồi bấm “Tự đọc thử & nghe lại” ngay bên dưới.",
+      },
+      {
+        id: "ipa-modes",
+        selectors: [".ipa-tabs"],
+        preferred: "bottom",
+        pose: "sparkle",
+        title: "Cặp âm dễ nhầm & Tra phiên âm cả câu",
+        body: "Chuyển sang “Cặp âm dễ nhầm” để luyện tai phân biệt như ship/sheep, work/walk, hoặc mở “Tra phiên âm câu nói” để dán câu Speaking VSTEP và xem khẩu hình từng âm.",
+      },
+    ],
+  },
   workspace: {
     id: "workspace",
     label: "Hướng dẫn nhanh không gian học",
@@ -321,6 +357,7 @@ export function resolveTourForPath(pathname: string): TourDefinition {
   if (pathname === "/papers" || pathname.startsWith("/papers/"))
     return TOURS.papers;
   if (pathname.startsWith("/vocabulary")) return TOURS.vocabulary;
+  if (pathname.startsWith("/ipa")) return TOURS.ipa;
   return TOURS.workspace;
 }
 

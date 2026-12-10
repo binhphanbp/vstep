@@ -370,6 +370,15 @@ export function VocabularyPage() {
                 Một từ dùng được trong bài nói đáng giá hơn một danh sách dài
                 chỉ vừa đọc qua.
               </p>
+              <Link
+                href="/ipa"
+                className="text-link"
+                prefetch={false}
+                style={{ marginTop: 10 }}
+              >
+                Xem khẩu hình 44 âm IPA
+                <ArrowRight size={14} />
+              </Link>
             </section>
           </aside>
         </div>

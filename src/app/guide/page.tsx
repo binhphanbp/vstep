@@ -1,4 +1,5 @@
-import { ArrowUpRight, BookOpen, MapPin } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, ArrowUpRight, BookOpen, MapPin } from "lucide-react";
 import { sources, type Skill } from "@/lib/content";
 import { SkillIcon } from "@/components/icons";
 export const metadata = { title: "Cẩm nang VSTEP tại TP.HCM" };
@@ -160,6 +161,17 @@ export default function Page() {
                   <h3>{item.title}</h3>
                 </div>
                 <p className="help-copy">{item.text}</p>
+                {item.skill === "speaking" && (
+                  <Link
+                    href="/ipa"
+                    className="text-link"
+                    prefetch={false}
+                    style={{ marginTop: 8 }}
+                  >
+                    Luyện 44 âm &amp; khẩu hình IPA
+                    <ArrowRight size={14} />
+                  </Link>
+                )}
               </div>
             ))}
           </div>

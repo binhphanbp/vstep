@@ -16,6 +16,8 @@ describe("contextual spotlight guided tour", () => {
     expect(resolveTourForPath("/papers").id).toBe("papers");
     expect(resolveTourForPath("/papers/132").id).toBe("papers");
     expect(resolveTourForPath("/vocabulary").id).toBe("vocabulary");
+    expect(resolveTourForPath("/ipa").id).toBe("ipa");
+    expect(resolveTourForPath("/ipa").steps).toHaveLength(3);
     expect(resolveTourForPath("/notes").id).toBe("workspace");
     expect(resolveTourForPath("/progress").id).toBe("workspace");
   });
