@@ -1,3 +1,4 @@
+import type { DictionaryEntry } from "./dictionary";
 import type { Vocabulary } from "./content";
 
 export type IpaGroup = "monophthong" | "diphthong" | "consonant";
@@ -3301,3 +3302,421 @@ export const PRONUNCIATION_DRILLS: readonly PronunciationDrill[] = [
     note: "Nhấn rõ /v/ (visiting, gives), /tʃ/ (chance), /dʒ/ (enjoy) và âm dài /uː/ (food).",
   },
 ];
+
+// ─────────────────── MASTERED SOUND PROGRESS (localStorage) ───────────────────
+
+export const IPA_MASTERED_STORAGE_KEY = "may-ipa-v1";
+
+export function readMasteredPhonemes(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(IPA_MASTERED_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (id): id is string => typeof id === "string" && BY_ID.has(id),
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function writeMasteredPhonemes(ids: readonly string[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    const valid = [...new Set(ids.filter((id) => BY_ID.has(id)))];
+    window.localStorage.setItem(
+      IPA_MASTERED_STORAGE_KEY,
+      JSON.stringify(valid),
+    );
+  } catch {
+    // Private browsing or quota full: keep working cleanly in memory.
+  }
+}
+
+// ─────────────────── MOUTH POSTURE SUMMARY BADGE ───────────────────
+
+export function mouthPostureBadge(phoneme: IpaPhoneme): string {
+  const { mouth } = phoneme;
+  if (mouth.interdental) return "Đầu lưỡi giữa 2 răng";
+  if (mouth.labiodental) return "Răng trên chạm môi dưới";
+  if (mouth.lipClosed) return "Hai môi mím kín";
+  if (mouth.lipRound >= 0.7) return "Môi: Chu tròn";
+  if (mouth.lipRound <= 0.14) return "Môi: Kéo ngang";
+  return "Môi: Thả lỏng";
+}
+
+// ─────────────────── BALANCED MINIMAL-PAIR QUIZ TURNS ───────────────────
+
+export type MinimalPairTurnState = {
+  pairIndex: number;
+  target: "a" | "b";
+  sameSideStreak: number;
+  picked: "a" | "b" | null;
+  correctCount: number;
+  totalCount: number;
+};
+
+/**
+ * Picks the next minimal-pair quiz question with genuine A/B balance and an
+ * anti-streak cap (at most 2 consecutive identical sides) while cycling through
+ * all word pairs in the active group.
+ */
+export function nextMinimalPairTurn(
+  pairCount: number,
+  prev: MinimalPairTurnState | null,
+  randomValue = Math.random(),
+): MinimalPairTurnState {
+  const safeCount = Math.max(1, pairCount);
+  const nextIdx = prev ? (prev.pairIndex + 1) % safeCount : 0;
+  let target: "a" | "b" = randomValue < 0.5 ? "a" : "b";
+  if (prev && prev.sameSideStreak >= 2 && target === prev.target) {
+    target = prev.target === "a" ? "b" : "a";
+  }
+  const sameSideStreak =
+    prev && prev.target === target ? prev.sameSideStreak + 1 : 1;
+  return {
+    pairIndex: nextIdx,
+    target,
+    sameSideStreak,
+    picked: null,
+    correctCount: prev?.correctCount ?? 0,
+    totalCount: prev?.totalCount ?? 0,
+  };
+}
+
+// ─────────────────── COMMON-WORD RP IPA & INFLECTION ENGINE ───────────────────
+
+type CommonWordEntry = readonly [ipa: string, pos: string, meaning: string];
+
+/**
+ * Curated British RP IPA + clean modern Vietnamese meanings for ultra-frequent
+ * function words, irregular forms, contractions, and dictionary homographs
+ * (preventing pitfalls like `am/is -> /biː/`, `would -> missing`, `could -> archaic pot`,
+ * `reading -> /ˈrɛdɪŋ/` city name, or `went -> /ɡəʊ/`).
+ */
+export const COMMON_WORD_IPA: Record<string, CommonWordEntry> = {
+  i: ["/aɪ/", "pron.", "tôi"],
+  a: ["/ə/", "art.", "một"],
+  an: ["/ən/", "art.", "một (trước nguyên âm)"],
+  the: ["/ðə/", "art.", "cái, người (xác định)"],
+  am: ["/æm/", "v.", "là, ở (với I)"],
+  is: ["/ɪz/", "v.", "là, ở (ngôi 3 số ít)"],
+  are: ["/ɑː/", "v.", "là, ở (số nhiều / you)"],
+  was: ["/wɒz/", "v.", "đã là, đã ở"],
+  were: ["/wɜː/", "v.", "đã là, đã ở (số nhiều)"],
+  be: ["/biː/", "v.", "thì, là, ở"],
+  been: ["/biːn/", "v.", "đã từng là"],
+  being: ["/ˈbiːɪŋ/", "v.", "đang là"],
+  have: ["/hæv/", "v.", "có"],
+  has: ["/hæz/", "v.", "có (ngôi 3 số ít)"],
+  had: ["/hæd/", "v.", "đã có"],
+  do: ["/duː/", "v.", "làm"],
+  does: ["/dʌz/", "v.", "làm (ngôi 3 số ít)"],
+  did: ["/dɪd/", "v.", "đã làm"],
+  done: ["/dʌn/", "v.", "đã hoàn thành"],
+  will: ["/wɪl/", "aux.", "sẽ"],
+  would: ["/wʊd/", "aux.", "sẽ, muốn (lịch sự / giả định)"],
+  can: ["/kæn/", "aux.", "có thể"],
+  could: ["/kʊd/", "aux.", "có thể (quá khứ / lịch sự)"],
+  shall: ["/ʃæl/", "aux.", "sẽ"],
+  should: ["/ʃʊd/", "aux.", "nên"],
+  may: ["/meɪ/", "aux.", "có thể, có lẽ"],
+  might: ["/maɪt/", "aux.", "có thể, có lẽ"],
+  must: ["/mʌst/", "aux.", "phải"],
+  "i'm": ["/aɪm/", "phr.", "tôi là / đang"],
+  "i've": ["/aɪv/", "phr.", "tôi đã"],
+  "i'll": ["/aɪl/", "phr.", "tôi sẽ"],
+  "i'd": ["/aɪd/", "phr.", "tôi sẽ / đã"],
+  "you're": ["/jʊə/", "phr.", "bạn là / đang"],
+  "we're": ["/wɪə/", "phr.", "chúng tôi là / đang"],
+  "they're": ["/ðeə/", "phr.", "họ là / đang"],
+  "it's": ["/ɪts/", "phr.", "nó là"],
+  "that's": ["/ðæts/", "phr.", "điều đó là"],
+  "there's": ["/ðeəz/", "phr.", "có (số ít)"],
+  "he's": ["/hiːz/", "phr.", "anh ấy là"],
+  "she's": ["/ʃiːz/", "phr.", "cô ấy là"],
+  "don't": ["/dəʊnt/", "phr.", "không"],
+  "doesn't": ["/ˈdʌznt/", "phr.", "không (ngôi 3 số ít)"],
+  "didn't": ["/ˈdɪdnt/", "phr.", "đã không"],
+  "can't": ["/kɑːnt/", "phr.", "không thể"],
+  "couldn't": ["/ˈkʊdnt/", "phr.", "đã không thể"],
+  "won't": ["/wəʊnt/", "phr.", "sẽ không"],
+  "wouldn't": ["/ˈwʊdnt/", "phr.", "sẽ không"],
+  "shouldn't": ["/ˈʃʊdnt/", "phr.", "không nên"],
+  "isn't": ["/ˈɪznt/", "phr.", "không phải"],
+  "aren't": ["/ɑːnt/", "phr.", "không phải"],
+  "wasn't": ["/ˈwɒznt/", "phr.", "đã không"],
+  "weren't": ["/wɜːnt/", "phr.", "đã không"],
+  "haven't": ["/ˈhævnt/", "phr.", "chưa"],
+  "hasn't": ["/ˈhæznt/", "phr.", "chưa"],
+  this: ["/ðɪs/", "det.", "này, cái này"],
+  that: ["/ðæt/", "det.", "đó, rằng"],
+  these: ["/ðiːz/", "det.", "những cái này"],
+  those: ["/ðəʊz/", "det.", "những cái kia"],
+  they: ["/ðeɪ/", "pron.", "họ, chúng"],
+  them: ["/ðem/", "pron.", "họ (tân ngữ)"],
+  their: ["/ðeə/", "det.", "của họ"],
+  there: ["/ðeə/", "adv.", "ở đó, có"],
+  we: ["/wiː/", "pron.", "chúng tôi, chúng ta"],
+  us: ["/ʌs/", "pron.", "chúng tôi (tân ngữ)"],
+  our: ["/aʊə/", "det.", "của chúng tôi"],
+  you: ["/juː/", "pron.", "bạn"],
+  your: ["/jɔː/", "det.", "của bạn"],
+  he: ["/hiː/", "pron.", "anh ấy"],
+  him: ["/hɪm/", "pron.", "anh ấy (tân ngữ)"],
+  his: ["/hɪz/", "det.", "của anh ấy"],
+  she: ["/ʃiː/", "pron.", "cô ấy"],
+  her: ["/hɜː/", "det.", "của cô ấy"],
+  it: ["/ɪt/", "pron.", "nó"],
+  its: ["/ɪts/", "det.", "của nó"],
+  my: ["/maɪ/", "det.", "của tôi"],
+  me: ["/miː/", "pron.", "tôi (tân ngữ)"],
+  and: ["/ænd/", "conj.", "và"],
+  or: ["/ɔː/", "conj.", "hoặc"],
+  but: ["/bʌt/", "conj.", "nhưng"],
+  because: ["/bɪˈkɒz/", "conj.", "bởi vì"],
+  although: ["/ɔːlˈðəʊ/", "conj.", "mặc dù"],
+  though: ["/ðəʊ/", "conj.", "mặc dù, tuy nhiên"],
+  for: ["/fɔː/", "prep.", "cho, vì"],
+  from: ["/frɒm/", "prep.", "từ"],
+  to: ["/tuː/", "prep.", "đến, để"],
+  of: ["/ɒv/", "prep.", "của"],
+  in: ["/ɪn/", "prep.", "trong, ở"],
+  on: ["/ɒn/", "prep.", "trên, vào"],
+  at: ["/æt/", "prep.", "tại, lúc"],
+  with: ["/wɪð/", "prep.", "với, cùng"],
+  without: ["/wɪˈðaʊt/", "prep.", "không có"],
+  about: ["/əˈbaʊt/", "prep.", "về, khoảng"],
+  after: ["/ˈɑːftə/", "prep.", "sau khi"],
+  before: ["/bɪˈfɔː/", "prep.", "trước khi"],
+  through: ["/θruː/", "prep.", "xuyên qua, thông qua"],
+  // Irregular verbs & plurals commonly used in VSTEP Speaking
+  went: ["/went/", "v.", "đã đi"],
+  gone: ["/ɡɒn/", "v.", "đã đi"],
+  came: ["/keɪm/", "v.", "đã đến"],
+  said: ["/sed/", "v.", "đã nói"],
+  made: ["/meɪd/", "v.", "đã làm, tạo ra"],
+  took: ["/tʊk/", "v.", "đã lấy, mất (thời gian)"],
+  taken: ["/ˈteɪkən/", "v.", "được lấy"],
+  gave: ["/ɡeɪv/", "v.", "đã đưa, tặng"],
+  given: ["/ˈɡɪvn/", "v.", "được cho"],
+  saw: ["/sɔː/", "v.", "đã thấy"],
+  seen: ["/siːn/", "v.", "đã nhìn thấy"],
+  knew: ["/njuː/", "v.", "đã biết"],
+  known: ["/nəʊn/", "v.", "được biết đến"],
+  thought: ["/θɔːt/", "v. · n.", "đã nghĩ; suy nghĩ"],
+  bought: ["/bɔːt/", "v.", "đã mua"],
+  brought: ["/brɔːt/", "v.", "đã mang đến"],
+  taught: ["/tɔːt/", "v.", "đã dạy"],
+  caught: ["/kɔːt/", "v.", "đã bắt, kịp"],
+  felt: ["/felt/", "v.", "đã cảm thấy"],
+  kept: ["/kept/", "v.", "đã giữ"],
+  left: ["/left/", "v.", "đã rời đi; bên trái"],
+  found: ["/faʊnd/", "v.", "đã tìm thấy"],
+  heard: ["/hɜːd/", "v.", "đã nghe"],
+  met: ["/met/", "v.", "đã gặp"],
+  spent: ["/spent/", "v.", "đã dành (thời gian, tiền)"],
+  wrote: ["/rəʊt/", "v.", "đã viết"],
+  written: ["/ˈrɪtn/", "v.", "được viết"],
+  spoke: ["/spəʊk/", "v.", "đã nói"],
+  spoken: ["/ˈspəʊkən/", "v.", "được nói"],
+  began: ["/bɪˈɡæn/", "v.", "đã bắt đầu"],
+  children: ["/ˈtʃɪldrən/", "n.", "trẻ em"],
+  people: ["/ˈpiːpl/", "n.", "mọi người"],
+  men: ["/men/", "n.", "những người đàn ông"],
+  women: ["/ˈwɪmɪn/", "n.", "những người phụ nữ"],
+  teeth: ["/tiːθ/", "n.", "hàm răng"],
+  feet: ["/fiːt/", "n.", "đôi bàn chân"],
+  better: ["/ˈbetə/", "adj.", "tốt hơn"],
+  best: ["/best/", "adj.", "tốt nhất"],
+  worse: ["/wɜːs/", "adj.", "tệ hơn"],
+  worst: ["/wɜːst/", "adj.", "tệ nhất"],
+  // Frequent VSTEP words & StarDict homograph fixes
+  reading: ["/ˈriːdɪŋ/", "n. · v.", "việc đọc; đang đọc"],
+  live: ["/lɪv/", "v.", "sinh sống"],
+  use: ["/juːz/", "v.", "sử dụng"],
+  usually: ["/ˈjuːʒuəli/", "adv.", "thường xuyên"],
+  often: ["/ˈɒfn/", "adv.", "thường hay"],
+  always: ["/ˈɔːlweɪz/", "adv.", "luôn luôn"],
+  sometimes: ["/ˈsʌmtaɪmz/", "adv.", "thỉnh thoảng"],
+  work: ["/wɜːk/", "v. · n.", "làm việc; công việc"],
+  walk: ["/wɔːk/", "v. · n.", "đi bộ"],
+  world: ["/wɜːld/", "n.", "thế giới"],
+  word: ["/wɜːd/", "n.", "từ vựng"],
+  water: ["/ˈwɔːtə/", "n.", "nước"],
+  clothes: ["/kləʊðz/", "n.", "quần áo"],
+  months: ["/mʌnθs/", "n.", "những tháng"],
+  comfortable: ["/ˈkʌmftəbl/", "adj.", "thoải mái"],
+  interesting: ["/ˈɪntrəstɪŋ/", "adj.", "thú vị"],
+  different: ["/ˈdɪfrənt/", "adj.", "khác biệt"],
+  vegetable: ["/ˈvedʒtəbl/", "n.", "rau củ"],
+  wednesday: ["/ˈwenzdeɪ/", "n.", "thứ Tư"],
+  february: ["/ˈfebruəri/", "n.", "tháng Hai"],
+  cafe: ["/ˈkæfeɪ/", "n.", "quán cà phê"],
+  café: ["/ˈkæfeɪ/", "n.", "quán cà phê"],
+  online: ["/ˌɒnˈlaɪn/", "adj. · adv.", "trực tuyến"],
+};
+
+const SIBILANT_IDS = new Set(["s", "z", "sh", "zh", "tsh", "dzh"]);
+const VOICELESS_S_IDS = new Set(["p", "t", "k", "f", "th-voiceless"]);
+const VOICELESS_ED_IDS = new Set([
+  "p",
+  "k",
+  "f",
+  "s",
+  "sh",
+  "tsh",
+  "th-voiceless",
+]);
+
+function stripSlashes(ipa: string): string {
+  return ipa.trim().replace(/^\/+|\/+$/g, "");
+}
+
+/**
+ * Adjusts a lemmatized base-word IPA to match the surface inflected form
+ * (`books`, `gives`, `watches`, `worked`, `played`, `wanted`, `studying`,
+ * `cheaper`, `fastest`) following standard British RP phonological rules.
+ */
+export function inflectWordIpa(
+  surfaceWord: string,
+  baseWord: string,
+  baseIpa: string,
+): { ipa: string; endingHint?: string } {
+  const s = surfaceWord.toLowerCase();
+  const b = baseWord.toLowerCase();
+  const core = stripSlashes(baseIpa);
+  if (!core || s === b) return { ipa: baseIpa };
+
+  const parsed = parseIpaSymbols(core);
+  const last = parsed.at(-1);
+  if (!last) return { ipa: baseIpa };
+
+  // Plural / 3rd-person singular `-s` / `-es`
+  if (
+    s.endsWith("s") &&
+    !b.endsWith("s") &&
+    (s === `${b}s` ||
+      s === `${b}es` ||
+      (b.endsWith("y") && s === `${b.slice(0, -1)}ies`))
+  ) {
+    if (SIBILANT_IDS.has(last.id)) {
+      return { ipa: `/${core}ɪz/`, endingHint: "Đuôi -s/-es đọc /ɪz/" };
+    }
+    if (VOICELESS_S_IDS.has(last.id)) {
+      return { ipa: `/${core}s/`, endingHint: "Đuôi -s đọc /s/" };
+    }
+    return { ipa: `/${core}z/`, endingHint: "Đuôi -s đọc /z/" };
+  }
+
+  // Regular past tense / participle `-ed`
+  if (
+    s.endsWith("ed") &&
+    !b.endsWith("ed") &&
+    (s === `${b}ed` ||
+      s === `${b}d` ||
+      (b.endsWith("y") && s === `${b.slice(0, -1)}ied`) ||
+      (s.length === b.length + 3 && s.startsWith(b)))
+  ) {
+    if (last.id === "t" || last.id === "d") {
+      return { ipa: `/${core}ɪd/`, endingHint: "Đuôi -ed đọc /ɪd/" };
+    }
+    if (VOICELESS_ED_IDS.has(last.id)) {
+      return { ipa: `/${core}t/`, endingHint: "Đuôi -ed đọc /t/" };
+    }
+    return { ipa: `/${core}d/`, endingHint: "Đuôi -ed đọc /d/" };
+  }
+
+  // Present participle / gerund `-ing`
+  if (s.endsWith("ing") && !b.endsWith("ing") && !core.endsWith("ɪŋ")) {
+    return { ipa: `/${core}ɪŋ/` };
+  }
+
+  // Comparative `-er` and superlative `-est`
+  if (
+    s.endsWith("er") &&
+    !b.endsWith("er") &&
+    (s === `${b}er` ||
+      s === `${b}r` ||
+      (b.endsWith("y") && s === `${b.slice(0, -1)}ier`))
+  ) {
+    return { ipa: `/${core}ə/` };
+  }
+  if (
+    s.endsWith("est") &&
+    !b.endsWith("est") &&
+    (s === `${b}est` ||
+      s === `${b}st` ||
+      (b.endsWith("y") && s === `${b.slice(0, -1)}iest`))
+  ) {
+    return { ipa: `/${core}ɪst/` };
+  }
+
+  return { ipa: baseIpa };
+}
+
+export type ResolvedPronunciationToken = {
+  raw: string;
+  clean: string;
+  entry: DictionaryEntry | null;
+  ipa: string;
+  meaning: string;
+  endingHint?: string;
+  phonemes: IpaPhoneme[];
+};
+
+/**
+ * Resolves a single surface word from an English sentence to accurate British RP
+ * IPA, Vietnamese meaning, optional `-s/-ed` ending rule hint, and clickable
+ * phoneme sequence. Returns `null` for standalone punctuation tokens.
+ */
+export async function resolveWordPronunciation(
+  raw: string,
+  lookupFn: (query: string) => Promise<DictionaryEntry | null>,
+): Promise<ResolvedPronunciationToken | null> {
+  const clean = raw
+    .replace(/[’‘`]/g, "'")
+    .replace(/^[^A-Za-zÀ-ÿ]+|[^A-Za-zÀ-ÿ]+$/g, "");
+  if (!clean || !/[A-Za-z]/.test(clean)) return null;
+
+  const lower = clean.toLowerCase();
+  if (Object.hasOwn(COMMON_WORD_IPA, lower)) {
+    const [ipa, pos, meaning] = COMMON_WORD_IPA[lower];
+    return {
+      raw,
+      clean,
+      entry: { word: lower, matchedForm: clean, ipa, pos, meaning },
+      ipa,
+      meaning,
+      phonemes: parseIpaSymbols(ipa),
+    };
+  }
+
+  const entry = await lookupFn(clean);
+  if (!entry) {
+    return {
+      raw,
+      clean,
+      entry: null,
+      ipa: "",
+      meaning: "",
+      phonemes: [],
+    };
+  }
+
+  const adjusted = entry.ipa
+    ? inflectWordIpa(clean, entry.word, entry.ipa)
+    : { ipa: "" };
+
+  return {
+    raw,
+    clean,
+    entry,
+    ipa: adjusted.ipa,
+    meaning: entry.meaning,
+    endingHint: adjusted.endingHint,
+    phonemes: adjusted.ipa ? parseIpaSymbols(adjusted.ipa) : [],
+  };
+}

@@ -9,7 +9,11 @@ import {
   TRICKY_VI_PHONEMES,
   findIpaById,
   findIpaBySymbol,
+  inflectWordIpa,
+  mouthPostureBadge,
+  nextMinimalPairTurn,
   parseIpaSymbols,
+  resolveWordPronunciation,
   vocabularyMatchingPhoneme,
 } from "../../src/lib/ipa";
 import { vocabulary } from "../../src/lib/content";
@@ -121,5 +125,83 @@ describe("44-phoneme British IPA dataset and helpers", () => {
     const shMatches = vocabularyMatchingPhoneme("sh", vocabulary, 6);
     expect(shMatches.length).toBeGreaterThan(0);
     expect(shMatches.every((card) => card.ipa.includes("ʃ"))).toBe(true);
+  });
+
+  it("inflects -s/-es, -ed, -ing, and -er/-est IPA accurately using British RP rules", () => {
+    expect(inflectWordIpa("books", "book", "/bʊk/")).toEqual({
+      ipa: "/bʊks/",
+      endingHint: "Đuôi -s đọc /s/",
+    });
+    expect(inflectWordIpa("gives", "give", "/ɡɪv/")).toEqual({
+      ipa: "/ɡɪvz/",
+      endingHint: "Đuôi -s đọc /z/",
+    });
+    expect(inflectWordIpa("watches", "watch", "/wɒtʃ/")).toEqual({
+      ipa: "/wɒtʃɪz/",
+      endingHint: "Đuôi -s/-es đọc /ɪz/",
+    });
+    expect(inflectWordIpa("worked", "work", "/wɜːk/")).toEqual({
+      ipa: "/wɜːkt/",
+      endingHint: "Đuôi -ed đọc /t/",
+    });
+    expect(inflectWordIpa("played", "play", "/pleɪ/")).toEqual({
+      ipa: "/pleɪd/",
+      endingHint: "Đuôi -ed đọc /d/",
+    });
+    expect(inflectWordIpa("wanted", "want", "/ˈwɒnt/")).toEqual({
+      ipa: "/ˈwɒntɪd/",
+      endingHint: "Đuôi -ed đọc /ɪd/",
+    });
+    expect(inflectWordIpa("studying", "study", "/ˈstʌdi/").ipa).toBe(
+      "/ˈstʌdiɪŋ/",
+    );
+    expect(inflectWordIpa("cheaper", "cheap", "/tʃiːp/").ipa).toBe("/tʃiːpə/");
+    expect(inflectWordIpa("fastest", "fast", "/fɑːst/").ipa).toBe("/fɑːstɪst/");
+  });
+
+  it("resolves common function words, irregulars, and contractions cleanly while skipping punctuation", async () => {
+    const mockLookup = async () => null;
+    expect(await resolveWordPronunciation("—", mockLookup)).toBeNull();
+    expect(await resolveWordPronunciation("...", mockLookup)).toBeNull();
+
+    for (const [word, expectedIpa] of [
+      ["am", "/æm/"],
+      ["is", "/ɪz/"],
+      ["are", "/ɑː/"],
+      ["would", "/wʊd/"],
+      ["could", "/kʊd/"],
+      ["those", "/ðəʊz/"],
+      ["reading", "/ˈriːdɪŋ/"],
+      ["went", "/went/"],
+      ["thought", "/θɔːt/"],
+      ["don't", "/dəʊnt/"],
+    ] as const) {
+      const resolved = await resolveWordPronunciation(word, mockLookup);
+      expect(resolved?.ipa, word).toBe(expectedIpa);
+      expect(resolved?.meaning.length, word).toBeGreaterThan(0);
+      expect(resolved?.phonemes.length, word).toBeGreaterThan(0);
+    }
+  });
+
+  it("balances minimal-pair quiz turns with an anti-streak guard and derives mouth posture badges", () => {
+    // Even if random always favors side A (< 0.5), the anti-streak guard flips on turn 3
+    const turn1 = nextMinimalPairTurn(4, null, 0.1);
+    const turn2 = nextMinimalPairTurn(4, turn1, 0.1);
+    const turn3 = nextMinimalPairTurn(4, turn2, 0.1);
+    expect(turn1.target).toBe("a");
+    expect(turn2.target).toBe("a");
+    expect(turn3.target).toBe("b");
+    expect(turn3.pairIndex).toBe(2);
+
+    expect(mouthPostureBadge(findIpaById("th-voiceless")!)).toBe(
+      "Đầu lưỡi giữa 2 răng",
+    );
+    expect(mouthPostureBadge(findIpaById("f")!)).toBe(
+      "Răng trên chạm môi dưới",
+    );
+    expect(mouthPostureBadge(findIpaById("p")!)).toBe("Hai môi mím kín");
+    expect(mouthPostureBadge(findIpaById("sh")!)).toBe("Môi: Chu tròn");
+    expect(mouthPostureBadge(findIpaById("i-long")!)).toBe("Môi: Kéo ngang");
+    expect(mouthPostureBadge(findIpaById("schwa")!)).toBe("Môi: Thả lỏng");
   });
 });

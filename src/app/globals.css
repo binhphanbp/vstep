@@ -7082,7 +7082,10 @@ body *::-webkit-scrollbar-thumb:active {
 }
 .ipa-quiz-next {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
+  gap: 8px;
 }
 
 /* ─────────────────── TAB 3: SENTENCE IPA TRANSCRIBER ─────────────────── */
@@ -7205,6 +7208,179 @@ body *::-webkit-scrollbar-thumb:active {
   background: #a83265;
   border-color: #a83265;
   color: #ffffff;
+}
+
+/* Mastered tile corner check, detail nav tools, scrubbable timeline, sentence IPA strip */
+.ipa-tile.is-mastered:not(.active) {
+  border-color: #b7dec7;
+}
+.ipa-mastered-badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #2b7d4e;
+  color: #ffffff;
+}
+.ipa-tile.active .ipa-mastered-badge {
+  background: #e7f7ee;
+  color: #1f6a40;
+}
+.ipa-detail-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ipa-step-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.ipa-step-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid #e6d2dd;
+  background: #ffffff;
+  color: #54454f;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background-color var(--dur-fast) var(--ease-soft),
+    border-color var(--dur-fast) var(--ease-soft),
+    color var(--dur-fast) var(--ease-soft);
+}
+.ipa-step-btn:hover {
+  border-color: #c86490;
+  background: #fff6fa;
+  color: #8b2050;
+}
+.ipa-master-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #dfd0d9;
+  background: #ffffff;
+  color: #554650;
+  font-size: 12px;
+  font-weight: 600;
+  transition:
+    background-color var(--dur-base) var(--ease-soft),
+    border-color var(--dur-base) var(--ease-soft),
+    color var(--dur-base) var(--ease-soft);
+}
+.ipa-master-toggle:hover {
+  border-color: #2f8251;
+  color: #1d5d38;
+  background: #f2fbf5;
+}
+.ipa-master-toggle.active {
+  background: #edf8f1;
+  border-color: #9ed4b5;
+  color: #1c5c38;
+}
+.ipa-scrubber {
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  accent-color: #a83265;
+  cursor: pointer;
+}
+.ipa-phase-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.ipa-phase-btn {
+  padding: 5px 6px;
+  border-radius: 8px;
+  border: 1px solid #ead8e2;
+  background: #ffffff;
+  color: #5b4d56;
+  font-size: 11.5px;
+  font-weight: 500;
+  text-align: center;
+  transition:
+    background-color var(--dur-fast) var(--ease-soft),
+    border-color var(--dur-fast) var(--ease-soft),
+    color var(--dur-fast) var(--ease-soft);
+}
+.ipa-phase-btn:hover {
+  border-color: #d698b6;
+  color: #8b2050;
+}
+.ipa-phase-btn.active {
+  background: #fae4ee;
+  border-color: #d698b6;
+  color: #8b2050;
+  font-weight: 600;
+}
+.ipa-sentence-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: #fff7fb;
+  border: 1px solid #eed6e3;
+}
+.ipa-sentence-strip-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+.ipa-sentence-strip-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #665760;
+}
+.ipa-sentence-code {
+  font-family: var(--font-main), sans-serif;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #7d254e;
+  overflow-wrap: anywhere;
+}
+.ipa-tricky-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-size: 12.5px;
+  color: #5b4c55;
+  font-weight: 500;
+}
+.ipa-tricky-summary-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ipa-ending-pill {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #edf4fc;
+  border: 1px solid #c9dff4;
+  color: #1e5684;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 @media (max-width: 1179px) {

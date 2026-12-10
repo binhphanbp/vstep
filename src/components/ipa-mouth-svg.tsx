@@ -1,6 +1,10 @@
 "use client";
 
-import type { IpaPhoneme, TongueShape } from "@/lib/ipa";
+import {
+  mouthPostureBadge,
+  type IpaPhoneme,
+  type TongueShape,
+} from "@/lib/ipa";
 
 type Props = {
   phoneme: IpaPhoneme;
@@ -210,6 +214,7 @@ export function IpaMouthSvg({ phoneme, progress, playing }: Props) {
         >
           {voiced ? "Dây thanh: RUNG" : "Dây thanh: ĐỨNG YÊN"}
         </span>
+        <span className="ipa-state-chip">{mouthPostureBadge(phoneme)}</span>
       </div>
 
       <svg
@@ -228,6 +233,17 @@ export function IpaMouthSvg({ phoneme, progress, playing }: Props) {
             <stop offset="0%" stopColor="#ef86ad" />
             <stop offset="100%" stopColor="#d45687" />
           </linearGradient>
+          <marker
+            id="ipa-glide-arrow"
+            viewBox="0 0 8 8"
+            refX="6"
+            refY="4"
+            markerWidth="5.5"
+            markerHeight="5.5"
+            orient="auto-start-reverse"
+          >
+            <path d="M 1 1 L 7 4 L 1 7 z" fill="#8f2354" />
+          </marker>
           <linearGradient id="ipa-nasal-tint" x1="0" y1="0" x2="1" y2="0">
             <stop
               offset="0%"
@@ -400,6 +416,18 @@ export function IpaMouthSvg({ phoneme, progress, playing }: Props) {
             r={8 + pressureGlow * 8}
             fill="#d96827"
             opacity={pressureGlow * 0.25}
+          />
+        )}
+
+        {/* Diphthong tongue-glide trajectory arrow */}
+        {phoneme.group === "diphthong" && mouth.end && (
+          <path
+            d={`M ${mouth.start.bodyX} ${mouth.start.bodyY - 4} Q ${(mouth.start.bodyX + mouth.end.bodyX) / 2} ${Math.min(mouth.start.bodyY, mouth.end.bodyY) - 14} ${mouth.end.bodyX} ${mouth.end.bodyY - 4}`}
+            fill="none"
+            stroke="#8f2354"
+            strokeWidth="1.9"
+            strokeDasharray="4 3"
+            markerEnd="url(#ipa-glide-arrow)"
           />
         )}
 
