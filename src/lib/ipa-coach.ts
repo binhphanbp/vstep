@@ -685,7 +685,7 @@ export const PHONEME_COACH: Record<string, PhonemeCoach> = {
       vi: "Sáu sinh viên ngồi trong một không gian ngập nắng.",
       focusWords: ["Six", "students", "sit", "sunny", "space"],
     },
-    confusionTraps: ["she", "tea", "key", "zee", "c"],
+    confusionTraps: ["she", "tea", "key", "zee"],
     trapFix:
       "Gùa kéo nhẹ môi sang hai bên (không chu môi sang /ʃ/) và thổi gió mảnh nhé!",
     homophones: ["see", "sea", "c"],
@@ -770,7 +770,7 @@ export const PHONEME_COACH: Record<string, PhonemeCoach> = {
       vi: "Chín người hàng xóm tốt bụng giờ sống ở gần đây.",
       focusWords: ["Nine", "nice", "neighbours", "near", "now"],
     },
-    confusionTraps: ["how", "cow", "allow", "no"],
+    confusionTraps: ["how", "cow", "allow", "low"],
     trapFix: "Gùa chạm chắc đầu lưỡi lên gờ lợi trên và ngân nhẹ qua mũi nhé!",
   },
   ng: {
@@ -910,15 +910,29 @@ export function computeRoadmapProgress(
 
 /**
  * Selects a bite-sized 3-sound daily warm-up from the earliest unfinished roadmap
- * stage so beginners never face a wall of 44 sounds.
+ * stage so beginners never face a wall of 44 sounds. Optional `excludeIds`
+ * rotates away from sounds just practiced in the current session.
  */
 export function pickDailyWarmup(
   masteredIds: readonly string[],
   count = 3,
+  excludeIds: readonly string[] = [],
 ): string[] {
   const mastered = new Set(masteredIds);
+  const excluded = new Set(excludeIds);
   const picked: string[] = [];
 
+  // Pass 1: unmastered sounds not just practiced in the current session
+  for (const stage of IPA_ROADMAP_STAGES) {
+    for (const id of stage.phonemeIds) {
+      if (!mastered.has(id) && !excluded.has(id) && !picked.includes(id)) {
+        picked.push(id);
+        if (picked.length >= count) return picked;
+      }
+    }
+  }
+
+  // Pass 2: remaining unmastered sounds if fewer than `count` unseen remain
   for (const stage of IPA_ROADMAP_STAGES) {
     for (const id of stage.phonemeIds) {
       if (!mastered.has(id) && !picked.includes(id)) {
@@ -928,7 +942,13 @@ export function pickDailyWarmup(
     }
   }
 
-  // All 44 mastered -> light refresher from high-impact Vietnamese sounds
+  // Pass 3: all 44 mastered -> light refresher from high-impact Vietnamese sounds
+  for (const item of TRICKY_VI_PHONEMES) {
+    if (!excluded.has(item.id) && !picked.includes(item.id)) {
+      picked.push(item.id);
+      if (picked.length >= count) return picked;
+    }
+  }
   for (const item of TRICKY_VI_PHONEMES) {
     if (!picked.includes(item.id)) {
       picked.push(item.id);
@@ -945,13 +965,146 @@ export type VoiceCheckOutcome = {
   guidance: string;
 };
 
+const SPOKEN_DIGIT_WORDS: Record<string, string> = {
+  "0": "zero",
+  "1": "one",
+  "2": "two",
+  "3": "three",
+  "4": "four",
+  "5": "five",
+  "6": "six",
+  "7": "seven",
+  "8": "eight",
+  "9": "nine",
+  "10": "ten",
+  "11": "eleven",
+  "12": "twelve",
+  "13": "thirteen",
+  "14": "fourteen",
+  "15": "fifteen",
+  "16": "sixteen",
+  "17": "seventeen",
+  "18": "eighteen",
+  "19": "nineteen",
+  "20": "twenty",
+};
+
+/**
+ * Exact British RP homophones & UK/US spelling equivalents so SpeechRecognition
+ * transcriptions like `"no"` for `"know"`, `"right"` for `"write"`, or `"their"`
+ * for `"there"` are rewarded honestly instead of falsely rejected.
+ */
+const ENGLISH_HOMOPHONES: Record<string, readonly string[]> = {
+  see: ["sea", "c"],
+  sea: ["see"],
+  pea: ["pee", "p"],
+  tea: ["tee", "t"],
+  be: ["bee", "b"],
+  bee: ["be"],
+  wait: ["weight"],
+  hair: ["hare"],
+  here: ["hear"],
+  hear: ["here"],
+  wear: ["where"],
+  where: ["wear"],
+  know: ["no"],
+  no: ["know"],
+  right: ["write"],
+  write: ["right"],
+  red: ["read"],
+  read: ["red"],
+  would: ["wood"],
+  wood: ["would"],
+  there: ["their", "they're"],
+  their: ["there", "they're"],
+  weather: ["whether"],
+  whole: ["hole"],
+  week: ["weak"],
+  boy: ["buoy"],
+  shoot: ["chute"],
+  tour: ["tore"],
+  poor: ["pour"],
+  sun: ["son"],
+  buy: ["by", "bye"],
+  blue: ["blew"],
+  new: ["knew"],
+  hour: ["our"],
+  flower: ["flour"],
+  meet: ["meat"],
+  peace: ["piece"],
+  pair: ["pear"],
+  road: ["rode"],
+  great: ["grate"],
+  mail: ["male"],
+  sail: ["sale"],
+  tail: ["tale"],
+  die: ["dye"],
+  high: ["hi"],
+  not: ["knot"],
+  dear: ["deer"],
+  fair: ["fare"],
+  bear: ["bare"],
+  some: ["sum"],
+  way: ["weigh"],
+  plane: ["plain"],
+  rain: ["reign"],
+  night: ["knight"],
+  so: ["sew"],
+  two: ["to", "too"],
+  to: ["two", "too"],
+  too: ["two", "to"],
+  four: ["for"],
+  for: ["four"],
+  eight: ["ate"],
+  one: ["won"],
+  caught: ["court"],
+  board: ["bored"],
+  hall: ["haul"],
+  you: ["u"],
+  air: ["heir"],
+  key: ["quay"],
+  cozy: ["cosy"],
+  cosy: ["cozy"],
+  mom: ["mum"],
+  mum: ["mom"],
+  neighbours: ["neighbors"],
+  neighbors: ["neighbours"],
+};
+
 function normalizeSpeechToken(text: string): string {
-  return text
+  const cleaned = text
     .toLowerCase()
     .replace(/[’‘`]/g, "'")
-    .replace(/[^a-z'\s]/g, " ")
+    .replace(/[^a-z0-9'\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+  if (!cleaned) return "";
+  return cleaned
+    .split(" ")
+    .map((tok) => SPOKEN_DIGIT_WORDS[tok] ?? tok)
+    .join(" ");
+}
+
+function stripApostrophe(token: string): string {
+  return token.replaceAll("'", "");
+}
+
+function sentenceTokenMatches(
+  targetWord: string,
+  altWords: ReadonlySet<string>,
+  altWordsNoApos: ReadonlySet<string>,
+): boolean {
+  if (
+    altWords.has(targetWord) ||
+    altWordsNoApos.has(stripApostrophe(targetWord))
+  ) {
+    return true;
+  }
+  const homos = ENGLISH_HOMOPHONES[targetWord];
+  if (!homos) return false;
+  return homos.some(
+    (h) => altWords.has(h) || altWordsNoApos.has(stripApostrophe(h)),
+  );
 }
 
 /**
@@ -990,9 +1143,15 @@ export function evaluateSpokenAttempt(
     let bestFocusHits = 0;
     let bestAlt = heard;
     for (const alt of cleanedAlts) {
-      const altWords = new Set(alt.split(" ").filter(Boolean));
-      const overlap = targetWords.filter((w) => altWords.has(w)).length;
-      const focusHits = [...focusSet].filter((w) => altWords.has(w)).length;
+      const tokens = alt.split(" ").filter(Boolean);
+      const altWords = new Set(tokens);
+      const altWordsNoApos = new Set(tokens.map(stripApostrophe));
+      const overlap = targetWords.filter((w) =>
+        sentenceTokenMatches(w, altWords, altWordsNoApos),
+      ).length;
+      const focusHits = [...focusSet].filter((w) =>
+        sentenceTokenMatches(w, altWords, altWordsNoApos),
+      ).length;
       if (
         focusHits > bestFocusHits ||
         (focusHits === bestFocusHits && overlap > bestOverlap)
@@ -1022,11 +1181,18 @@ export function evaluateSpokenAttempt(
     };
   }
 
-  // Single-word check: allow exact match, accepted homophones, or word contained in short phrase
-  const accepted = new Set<string>([targetClean]);
+  // Single-word check: allow exact match, global/phoneme homophones, or word contained in short phrase
+  const accepted = new Set<string>([targetClean, stripApostrophe(targetClean)]);
+  for (const homo of ENGLISH_HOMOPHONES[targetClean] ?? []) {
+    const norm = normalizeSpeechToken(homo);
+    accepted.add(norm);
+    accepted.add(stripApostrophe(norm));
+  }
   if (targetClean === normalizeSpeechToken(phoneme.anchor.word)) {
     for (const homo of coach.homophones ?? []) {
-      accepted.add(normalizeSpeechToken(homo));
+      const norm = normalizeSpeechToken(homo);
+      accepted.add(norm);
+      accepted.add(stripApostrophe(norm));
     }
   }
 

@@ -80,7 +80,10 @@ test("44 IPA tiles, mouth cross-section states, tricky filter, and counterpart j
   await page.getByRole("button", { name: /Qua âm tiếp theo/ }).click();
   await page.getByRole("button", { name: /Hoàn thành lượt 3 âm/ }).click();
   await expect(page.locator(".ipa-warmup-banner")).toContainText("Tuyệt vời!");
-  await page.getByRole("button", { name: "Đóng gợi ý" }).click();
+  // Rotating into another 3-sound sprint picks fresh unpracticed sounds (/tʃ/, /iː/, /ɪ/)
+  await page.getByRole("button", { name: "Luyện thêm 3 âm nữa" }).click();
+  await expect(page.locator(".ipa-warmup-chip").first()).toContainText("/tʃ/");
+  await page.getByRole("button", { name: "Thoát lượt" }).click();
   await expect(page.locator(".ipa-warmup-banner")).toHaveCount(0);
 
   await page.locator(".ipa-more-summary").click();

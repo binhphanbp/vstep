@@ -2810,8 +2810,10 @@ const IPA_TOKEN_TABLE: readonly (readonly [string, string])[] = [
   ["tʃ", "tsh"],
   ["dʒ", "dzh"],
   ["ɪə", "ia"],
+  ["iə", "ia"],
   ["eɪ", "ei"],
   ["ʊə", "ua"],
+  ["uə", "ua"],
   ["ɔɪ", "oi"],
   ["əʊ", "ou"],
   ["oʊ", "ou"],
@@ -3568,6 +3570,8 @@ export const COMMON_WORD_IPA: Record<string, CommonWordEntry> = {
   beach: ["/biːtʃ/", "n.", "bãi biển"],
   book: ["/bʊk/", "n. · v.", "quyển sách; đặt chỗ"],
   visit: ["/ˈvɪzɪt/", "v. · n.", "thăm, ghé thăm"],
+  play: ["/pleɪ/", "v. · n.", "chơi; vở kịch"],
+  sheep: ["/ʃiːp/", "n.", "con cừu"],
 };
 
 const SIBILANT_IDS = new Set(["s", "z", "sh", "zh", "tsh", "dzh"]);
@@ -3605,6 +3609,7 @@ export function normalizeRpIpa(rawIpa: string): string {
     .replaceAll("ɫ", "l")
     .replaceAll("ɝ", "ɜː")
     .replaceAll("oʊ", "əʊ")
+    .replaceAll("iə", "ɪə")
     .replaceAll("ɛə", "eə")
     .replaceAll("ɛ", "e")
     .replaceAll("g", "ɡ");
@@ -3727,7 +3732,7 @@ export type ResolvedPronunciationToken = {
 function cleanConciseMeaning(rawMeaning: string): string {
   if (!rawMeaning) return "";
   const stripped = rawMeaning
-    .replace(/\(\([^)]*\)\)/g, "")
+    .replace(/\(\((?:[^()]|\([^()]*\))*\)\)/g, "")
     .replace(/\(\+[^)]*\)/g, "")
     .replace(/\s{2,}/g, " ")
     .trim();

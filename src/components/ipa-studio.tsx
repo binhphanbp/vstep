@@ -217,6 +217,7 @@ export function IpaStudio() {
   const [warmupIds, setWarmupIds] = useState<string[] | null>(null);
   const [warmupIndex, setWarmupIndex] = useState(0);
   const [warmupDone, setWarmupDone] = useState(false);
+  const recentWarmupIdsRef = useRef<string[]>([]);
   const [masteredIds, setMasteredIds] = useState<string[]>([]);
   const [speed, setSpeed] = useState<SpeedValue>(0.75);
   const [playingAnim, setPlayingAnim] = useState(false);
@@ -521,8 +522,14 @@ export function IpaStudio() {
     [clearMic, playPhonemeDemo, stopAnimation],
   );
 
-  const startDailyWarmup = () => {
-    const picked = pickDailyWarmup(masteredIds, 3);
+  const startDailyWarmup = (rotateFromCurrent = false) => {
+    const exclude = rotateFromCurrent
+      ? [...new Set([...recentWarmupIdsRef.current, ...(warmupIds ?? [])])]
+      : [];
+    const picked = pickDailyWarmup(masteredIds, 3, exclude);
+    recentWarmupIdsRef.current = rotateFromCurrent
+      ? [...new Set([...exclude, ...picked])]
+      : [...picked];
     setWarmupIds(picked);
     setWarmupIndex(0);
     setWarmupDone(false);
@@ -1064,7 +1071,7 @@ export function IpaStudio() {
               <button
                 type="button"
                 className="button primary small ipa-warmup-cta"
-                onClick={startDailyWarmup}
+                onClick={() => startDailyWarmup(false)}
               >
                 <Sparkles size={15} />
                 Luyện nhanh 3 âm hôm nay
@@ -1166,7 +1173,7 @@ export function IpaStudio() {
                       <button
                         type="button"
                         className="button primary small"
-                        onClick={startDailyWarmup}
+                        onClick={() => startDailyWarmup(true)}
                       >
                         Luyện thêm 3 âm nữa
                       </button>
@@ -1442,7 +1449,13 @@ export function IpaStudio() {
                     onClick={() => selectPhoneme(counterpart, true)}
                   >
                     <ArrowLeftRight size={14} />
-                    So với /{counterpart.symbol}/ ({counterpart.anchor.word})
+                    <span>
+                      So với{" "}
+                      <span className="ipa-symbol-nowrap">
+                        /{counterpart.symbol}/
+                      </span>{" "}
+                      ({counterpart.anchor.word})
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -1455,7 +1468,12 @@ export function IpaStudio() {
                     }
                   >
                     <Ear size={13} />
-                    Nghe cặp /{phoneme.symbol}/ ↔ /{counterpart.symbol}/
+                    <span>
+                      Nghe cặp{" "}
+                      <span className="ipa-symbol-nowrap">
+                        /{phoneme.symbol}/ ↔ /{counterpart.symbol}/
+                      </span>
+                    </span>
                   </button>
                 </div>
               )}

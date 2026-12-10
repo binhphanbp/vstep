@@ -6646,12 +6646,12 @@ body *::-webkit-scrollbar-thumb:active {
   gap: 6px;
 }
 .ipa-mini-pill {
-  padding: 6px 12px;
+  padding: 6px 11px;
   border-radius: 999px;
   border: 1px solid #e6d2dd;
   background: #ffffff;
   color: #54454f;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   transition:
     background-color var(--dur-base) var(--ease-soft),
@@ -7995,6 +7995,9 @@ body *::-webkit-scrollbar-thumb:active {
 .ipa-detail-col > * {
   flex-shrink: 0;
 }
+.ipa-symbol-nowrap {
+  white-space: nowrap;
+}
 .ipa-pair-strip {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -8005,6 +8008,11 @@ body *::-webkit-scrollbar-thumb:active {
   justify-content: center;
   width: 100%;
   min-height: 36px;
+  padding: 5px 8px;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: center;
 }
 .ipa-pair-listen {
   display: inline-flex;

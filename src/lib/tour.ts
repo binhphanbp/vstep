@@ -287,19 +287,19 @@ export const TOURS: Record<TourId, TourDefinition> = {
     steps: [
       {
         id: "ipa-chart",
-        selectors: [".ipa-chart-col", ".ipa-tabs"],
-        preferred: "right",
+        selectors: [".ipa-roadmap-card", ".ipa-chart-col", ".ipa-tabs"],
+        preferred: "bottom",
         pose: "listen",
-        title: "Chạm từng âm hoặc lọc 16 âm hay sai",
-        body: "44 âm tiếng Anh được chia rõ 3 nhóm Nguyên âm đơn, Nguyên âm đôi và Phụ âm vô/hữu thanh. Gùa bấm “16 âm người Việt hay sai” để tập trung sửa nhanh những âm dễ vấp nhất nhé.",
+        title: "Học theo 5 chặng nhỏ hoặc 3 âm mỗi ngày",
+        body: "Không cần nhớ cả 44 âm một lúc — Gùa bấm “Luyện nhanh 3 âm hôm nay” (~3 phút) hoặc chọn từng chặng 4–5 âm, hay lọc nhanh “16 âm người Việt hay sai” nhé.",
       },
       {
         id: "ipa-mouth",
-        selectors: [".ipa-detail-col", ".ipa-mouth-stage"],
+        selectors: [".ipa-detail-col", ".ipa-mouth-stage", ".ipa-tabs"],
         preferred: "left",
         pose: "sprout",
-        title: "Khẩu hình động, tờ giấy & tự ghi âm so giọng",
-        body: "Sơ đồ mặt cắt cho thấy rõ vị trí lưỡi, ngạc mềm và dây thanh rung hay đứng yên. Gùa có thể chỉnh tốc độ chậm 0.5x rồi bấm “Tự đọc thử & nghe lại” ngay bên dưới.",
+        title: "Khẩu hình động, Mây nghe chấm & câu VSTEP",
+        body: "Xem mặt cắt miệng kèm cầu nối tiếng Việt và mẹo tự kiểm tra 3 giây. Gùa bấm “Nói thử … để Mây nghe” để nhận gợi ý chỉnh lưỡi/môi ngay, dùng “Tự thu & nghe lại” hoặc tập shadowing ở khung câu VSTEP ngắn bên dưới.",
       },
       {
         id: "ipa-modes",

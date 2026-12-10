@@ -175,6 +175,8 @@ describe("44-phoneme British IPA dataset and helpers", () => {
     expect(normalizeRpIpa("/wˈɜːkt/")).toBe("/wɜːkt/");
     expect(normalizeRpIpa("/frˈɛndz/")).toBe("/frendz/");
     expect(normalizeRpIpa("/ˈlɪtl/")).toBe("/ˈlɪtl/");
+    expect(normalizeRpIpa("/ˈniə/")).toBe("/nɪə/");
+    expect(parseIpaSymbols("/ˈhiə/").map((p) => p.id)).toEqual(["h", "ia"]);
   });
 
   it("resolves common function words, irregulars, and contractions cleanly while skipping punctuation", async () => {
@@ -239,14 +241,36 @@ describe("44-phoneme British IPA dataset and helpers", () => {
         1,
       );
       expect(c.trapFix.length, item.id).toBeGreaterThan(15);
+      const trapSet = new Set(c.confusionTraps.map((t) => t.toLowerCase()));
+      for (const ex of item.examples) {
+        expect(
+          trapSet.has(ex.word.toLowerCase()),
+          `${item.id}:${ex.word}`,
+        ).toBe(false);
+      }
+      const sentenceWords = new Set(
+        c.miniSentence.text
+          .split(/\s+/)
+          .map((w) =>
+            w.replace(/^[^A-Za-z']+|[^A-Za-z']+$/g, "").toLowerCase(),
+          ),
+      );
+      for (const fw of c.miniSentence.focusWords) {
+        expect(sentenceWords.has(fw.toLowerCase()), `${item.id}:${fw}`).toBe(
+          true,
+        );
+      }
     }
 
-    // Roadmap progress & 3-sound daily warm-up pick from earliest unfinished stage
+    // Roadmap progress & 3-sound daily warm-up pick from earliest unfinished stage + rotate unseen sounds
     const initialProgress = computeRoadmapProgress([]);
     expect(initialProgress[0].done).toBe(0);
     expect(initialProgress[0].total).toBe(4);
     expect(initialProgress[0].completed).toBe(false);
     expect(pickDailyWarmup([], 3)).toEqual(["th-voiceless", "th-voiced", "sh"]);
+    expect(
+      pickDailyWarmup(["th-voiceless"], 3, ["th-voiceless", "th-voiced", "sh"]),
+    ).toEqual(["tsh", "i-long", "i-short"]);
 
     const afterStage1 = computeRoadmapProgress([
       "th-voiceless",
@@ -259,7 +283,7 @@ describe("44-phoneme British IPA dataset and helpers", () => {
       pickDailyWarmup(["th-voiceless", "th-voiced", "sh", "tsh"], 3),
     ).toEqual(["i-long", "i-short", "u-long"]);
 
-    // Voice checker: exact match, homophone match, Vietnamese trap fix, retry, and sentence shadowing
+    // Voice checker: exact match, homophones, spoken digits, Vietnamese trap fix, retry, and sentence shadowing
     const th = findIpaById("th-voiceless")!;
     expect(evaluateSpokenAttempt(th, "thin", ["thin"]).status).toBe("matched");
     const trapRes = evaluateSpokenAttempt(th, "thin", ["sin"]);
@@ -267,10 +291,42 @@ describe("44-phoneme British IPA dataset and helpers", () => {
     expect(trapRes.guidance).toContain("đầu lưỡi");
     expect(evaluateSpokenAttempt(th, "thin", ["banana"]).status).toBe("retry");
 
-    const sSound = findIpaById("s")!;
-    expect(evaluateSpokenAttempt(sSound, "see", ["sea"]).status).toBe(
+    expect(
+      evaluateSpokenAttempt(findIpaById("s")!, "see", ["sea"]).status,
+    ).toBe("matched");
+    expect(
+      evaluateSpokenAttempt(findIpaById("n")!, "know", ["no"]).status,
+    ).toBe("matched");
+    expect(
+      evaluateSpokenAttempt(findIpaById("r")!, "write", ["right"]).status,
+    ).toBe("matched");
+    expect(
+      evaluateSpokenAttempt(findIpaById("th-voiced")!, "there", ["their"])
+        .status,
+    ).toBe("matched");
+    expect(evaluateSpokenAttempt(findIpaById("v")!, "five", ["5"]).status).toBe(
       "matched",
     );
+
+    const fSound = findIpaById("f")!;
+    expect(
+      evaluateSpokenAttempt(
+        fSound,
+        getPhonemeCoach(fSound).miniSentence.text,
+        ["5 friendly friends flew very far"],
+        "sentence",
+      ).status,
+    ).toBe("matched");
+
+    const gSound = findIpaById("g")!;
+    expect(
+      evaluateSpokenAttempt(
+        gSound,
+        getPhonemeCoach(gSound).miniSentence.text,
+        ["lets go to the green garden together"],
+        "sentence",
+      ).status,
+    ).toBe("matched");
 
     const thCoach = getPhonemeCoach(th);
     expect(
