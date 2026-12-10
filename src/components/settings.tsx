@@ -154,214 +154,156 @@ export function SettingsPage() {
         </div>
       </div>
       <div className="settings-layout">
-        <form className="panel" onSubmit={save}>
-          <div className="section-title">
-            <UserRound size={20} />
-            <h2>Làm quen một chút</h2>
-          </div>
-          <div className="form-grid">
-            <label className="field full">
-              <span>Tên thân mật trong góc học</span>
-              <input
-                value={
-                  profile.name === "bạn" && !profile.onboarded
-                    ? ""
-                    : profile.name
-                }
-                placeholder="Tên hoặc biệt danh"
-                required
-                maxLength={40}
-                onChange={(e) =>
-                  setProfile((p) => ({ ...p, name: e.target.value }))
-                }
-              />
-              <small>
-                “Gùa” là cách gọi riêng được dùng trong lời động viên.
-              </small>
-            </label>
-            <label className="field">
-              <span>Mục tiêu VSTEP</span>
-              <select
-                value={profile.target}
-                onChange={(e) =>
-                  setProfile((p) => ({
-                    ...p,
-                    target: e.target.value as Profile["target"],
-                  }))
-                }
-              >
-                <option value="B1">B1 · Bậc 3</option>
-                <option value="B2">B2 · Bậc 4</option>
-                <option value="C1">C1 · Bậc 5</option>
-              </select>
-            </label>
-            <label className="field">
-              <span>Trình độ tự đánh giá</span>
-              <select
-                value={profile.level}
-                onChange={(e) =>
-                  setProfile((p) => ({
-                    ...p,
-                    level: e.target.value as Profile["level"],
-                  }))
-                }
-              >
-                <option value="starting">Chưa rõ / đang xây nền</option>
-                <option value="B1">Khoảng B1</option>
-                <option value="B2">Khoảng B2</option>
-              </select>
-            </label>
-            <label className="field">
-              <span>Ngày thi dự kiến</span>
-              <input
-                type="date"
-                value={profile.examDate}
-                onChange={(e) =>
-                  setProfile((p) => ({ ...p, examDate: e.target.value }))
-                }
-              />
-              <small>Để trống nếu {profile.name} chưa chốt lịch.</small>
-            </label>
-            <label className="field">
-              <span>Số phút học mỗi ngày</span>
-              <input
-                type="number"
-                min={10}
-                max={120}
-                required
-                value={profile.dailyMinutes}
-                onChange={(e) =>
-                  setProfile((p) => ({
-                    ...p,
-                    dailyMinutes: Number(e.target.value),
-                  }))
-                }
-              />
-              <small>10–120 phút. Có thể giảm vào ngày mệt.</small>
-            </label>
-            <label className="field full">
-              <span>Kỹ năng muốn ưu tiên</span>
-              <select
-                value={profile.focus}
-                onChange={(e) =>
-                  setProfile((p) => ({ ...p, focus: e.target.value as Skill }))
-                }
-              >
-                {Object.entries(skillNames).map(([value, name]) => (
-                  <option value={value} key={value}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="field full">
-              <span>Những chủ đề {profile.name} thích</span>
-              <div className="tag-list">
-                {topics.map((topic) => (
-                  <button
-                    type="button"
-                    key={topic}
-                    aria-pressed={profile.interests.includes(topic)}
-                    onClick={() =>
-                      setProfile((p) => ({
-                        ...p,
-                        interests: p.interests.includes(topic)
-                          ? p.interests.filter((t) => t !== topic)
-                          : [...p.interests, topic],
-                      }))
-                    }
-                  >
-                    {topic}
-                  </button>
-                ))}
+        <div className="stack">
+          <form className="panel" onSubmit={save}>
+            <div className="section-title">
+              <UserRound size={20} />
+              <h2>Làm quen một chút</h2>
+            </div>
+            <div className="form-grid">
+              <label className="field full">
+                <span>Tên thân mật trong góc học</span>
+                <input
+                  value={
+                    profile.name === "bạn" && !profile.onboarded
+                      ? ""
+                      : profile.name
+                  }
+                  placeholder="Tên hoặc biệt danh"
+                  required
+                  maxLength={40}
+                  onChange={(e) =>
+                    setProfile((p) => ({ ...p, name: e.target.value }))
+                  }
+                />
+                <small>
+                  “Gùa” là cách gọi riêng được dùng trong lời động viên.
+                </small>
+              </label>
+              <label className="field">
+                <span>Mục tiêu VSTEP</span>
+                <select
+                  value={profile.target}
+                  onChange={(e) =>
+                    setProfile((p) => ({
+                      ...p,
+                      target: e.target.value as Profile["target"],
+                    }))
+                  }
+                >
+                  <option value="B1">B1 · Bậc 3</option>
+                  <option value="B2">B2 · Bậc 4</option>
+                  <option value="C1">C1 · Bậc 5</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>Trình độ tự đánh giá</span>
+                <select
+                  value={profile.level}
+                  onChange={(e) =>
+                    setProfile((p) => ({
+                      ...p,
+                      level: e.target.value as Profile["level"],
+                    }))
+                  }
+                >
+                  <option value="starting">Chưa rõ / đang xây nền</option>
+                  <option value="B1">Khoảng B1</option>
+                  <option value="B2">Khoảng B2</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>Ngày thi dự kiến</span>
+                <input
+                  type="date"
+                  value={profile.examDate}
+                  onChange={(e) =>
+                    setProfile((p) => ({ ...p, examDate: e.target.value }))
+                  }
+                />
+                <small>Để trống nếu {profile.name} chưa chốt lịch.</small>
+              </label>
+              <label className="field">
+                <span>Số phút học mỗi ngày</span>
+                <input
+                  type="number"
+                  min={10}
+                  max={120}
+                  required
+                  value={profile.dailyMinutes}
+                  onChange={(e) =>
+                    setProfile((p) => ({
+                      ...p,
+                      dailyMinutes: Number(e.target.value),
+                    }))
+                  }
+                />
+                <small>10–120 phút. Có thể giảm vào ngày mệt.</small>
+              </label>
+              <label className="field full">
+                <span>Kỹ năng muốn ưu tiên</span>
+                <select
+                  value={profile.focus}
+                  onChange={(e) =>
+                    setProfile((p) => ({
+                      ...p,
+                      focus: e.target.value as Skill,
+                    }))
+                  }
+                >
+                  {Object.entries(skillNames).map(([value, name]) => (
+                    <option value={value} key={value}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="field full">
+                <span>Những chủ đề {profile.name} thích</span>
+                <div className="tag-list">
+                  {topics.map((topic) => (
+                    <button
+                      type="button"
+                      key={topic}
+                      aria-pressed={profile.interests.includes(topic)}
+                      onClick={() =>
+                        setProfile((p) => ({
+                          ...p,
+                          interests: p.interests.includes(topic)
+                            ? p.interests.filter((t) => t !== topic)
+                            : [...p.interests, topic],
+                        }))
+                      }
+                    >
+                      {topic}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
-          {profile.target === "C1" && (
-            <p className="notice" style={{ marginTop: 20 }}>
-              Bạn có thể đặt mục tiêu C1; kho bài hiện tại tập trung B1–B2, chưa
-              đủ để chuẩn bị toàn diện cho C1.
-            </p>
-          )}
-          {error && (
-            <p className="notice error" role="alert" style={{ marginTop: 20 }}>
-              {error}
-            </p>
-          )}
-          <div className="button-row">
-            <button className="button primary" type="submit">
-              <Save size={16} />
-              Lưu nhịp học của mình
-            </button>
-          </div>
-        </form>
-        <div className="stack">
-          <CloudSettings storageCorrupt={storageCorrupt} />
-          <section className="panel">
-            <div className="section-title">
-              <LifeBuoy size={20} />
-              <h2>Khi có gì đó hỏng</h2>
-            </div>
-            <p className="help-copy">
-              Bấm <strong>Gửi báo lỗi</strong> để chép sẵn một bản mô tả tình
-              trạng máy và{" "}
-              {recentErrors().length
-                ? `${recentErrors().length} lỗi gần nhất`
-                : "các lỗi gần nhất nếu có"}
-              , rồi dán vào tin nhắn gửi cho người dựng ứng dụng. Bản mô tả{" "}
-              <strong>không chứa</strong> bài viết, bản ghi âm hay nội dung đã
-              gõ — chỉ có thông tin máy, số lượng dữ liệu và thông báo lỗi.
-            </p>
+            {profile.target === "C1" && (
+              <p className="notice" style={{ marginTop: 20 }}>
+                Bạn có thể đặt mục tiêu C1; kho bài hiện tại tập trung B1–B2,
+                chưa đủ để chuẩn bị toàn diện cho C1.
+              </p>
+            )}
+            {error && (
+              <p
+                className="notice error"
+                role="alert"
+                style={{ marginTop: 20 }}
+              >
+                {error}
+              </p>
+            )}
             <div className="button-row">
-              <button
-                type="button"
-                className="button primary"
-                onClick={() => {
-                  void sendErrorReport(
-                    errorReportText(buildErrorReport(state, storageError)),
-                  ).then((how) => {
-                    if (how === "share") toast("Đã mở chỗ gửi báo lỗi.");
-                    else if (how === "copy")
-                      toast("Đã chép báo lỗi. Dán vào tin nhắn và gửi đi.");
-                    else
-                      toast(
-                        "Máy này không chép được. Tải file báo lỗi giúp mình.",
-                      );
-                  });
-                }}
-              >
-                <Send size={15} />
-                Gửi báo lỗi
-              </button>
-              <button
-                type="button"
-                className="button secondary"
-                onClick={() => {
-                  downloadJson(
-                    buildErrorReport(state, storageError),
-                    `may-bao-loi-${localDay()}.json`,
-                  );
-                  toast("Đã tải file báo lỗi.");
-                }}
-              >
-                <Download size={15} />
-                Tải file báo lỗi
-              </button>
-              <button
-                type="button"
-                className="button secondary"
-                onClick={() => {
-                  clearErrors();
-                  toast("Đã xoá danh sách lỗi trên máy này.");
-                }}
-              >
-                <Trash2 size={15} />
-                Xoá danh sách lỗi
+              <button className="button primary" type="submit">
+                <Save size={16} />
+                Lưu nhịp học của mình
               </button>
             </div>
-          </section>
+          </form>
           <AiPanel />
-          <StoragePanel />
           <section className="panel">
             <div className="section-title">
               <Download size={20} />
@@ -427,6 +369,73 @@ export function SettingsPage() {
                 Tải dữ liệu gốc để kiểm tra
               </button>
             </details>
+          </section>
+        </div>
+        <div className="stack">
+          <CloudSettings storageCorrupt={storageCorrupt} />
+          <StoragePanel />
+          <section className="panel">
+            <div className="section-title">
+              <LifeBuoy size={20} />
+              <h2>Khi có gì đó hỏng</h2>
+            </div>
+            <p className="help-copy">
+              Bấm <strong>Gửi báo lỗi</strong> để chép sẵn một bản mô tả tình
+              trạng máy và{" "}
+              {recentErrors().length
+                ? `${recentErrors().length} lỗi gần nhất`
+                : "các lỗi gần nhất nếu có"}
+              , rồi dán vào tin nhắn gửi cho người dựng ứng dụng. Bản mô tả{" "}
+              <strong>không chứa</strong> bài viết, bản ghi âm hay nội dung đã
+              gõ — chỉ có thông tin máy, số lượng dữ liệu và thông báo lỗi.
+            </p>
+            <div className="button-row">
+              <button
+                type="button"
+                className="button secondary small"
+                onClick={() => {
+                  void sendErrorReport(
+                    errorReportText(buildErrorReport(state, storageError)),
+                  ).then((how) => {
+                    if (how === "share") toast("Đã mở chỗ gửi báo lỗi.");
+                    else if (how === "copy")
+                      toast("Đã chép báo lỗi. Dán vào tin nhắn và gửi đi.");
+                    else
+                      toast(
+                        "Máy này không chép được. Tải file báo lỗi giúp mình.",
+                      );
+                  });
+                }}
+              >
+                <Send size={14} />
+                Gửi báo lỗi
+              </button>
+              <button
+                type="button"
+                className="button secondary small"
+                onClick={() => {
+                  downloadJson(
+                    buildErrorReport(state, storageError),
+                    `may-bao-loi-${localDay()}.json`,
+                  );
+                  toast("Đã tải file báo lỗi.");
+                }}
+              >
+                <Download size={14} />
+                Tải file báo lỗi
+              </button>
+              <button
+                type="button"
+                className="button secondary small"
+                onClick={() => {
+                  clearErrors();
+                  toast("Đã xoá danh sách lỗi trên máy này.");
+                }}
+              >
+                <Trash2 size={14} />
+                Xoá danh sách lỗi
+              </button>
+            </div>
           </section>
         </div>
       </div>
@@ -726,7 +735,7 @@ function CloudSettings({ storageCorrupt }: { storageCorrupt: boolean }) {
               onChange={(e) => setPassword(e.target.value)}
             />
           </label>
-          <button type="submit" className="button primary" disabled={busy}>
+          <button type="submit" className="button ghost" disabled={busy}>
             {busy ? "Đang kết nối…" : "Đăng nhập"}
           </button>
           <details>

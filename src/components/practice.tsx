@@ -114,9 +114,11 @@ export function PracticeLibrary() {
           {unseen ? ` · còn ${unseen} bài chưa học` : " · đã học hết"}
         </span>
       </div>
-      <div className="filters">
-        {(["all", "listening", "reading", "writing", "speaking"] as const).map(
-          (s) => (
+      <div className="filters practice-filters-primary">
+        <div className="filter-group">
+          {(
+            ["all", "listening", "reading", "writing", "speaking"] as const
+          ).map((s) => (
             <button
               type="button"
               className={`filter ${skill === s ? "active" : ""}`}
@@ -126,8 +128,8 @@ export function PracticeLibrary() {
             >
               {s === "all" ? "Tất cả" : skillNames[s]}
             </button>
-          ),
-        )}
+          ))}
+        </div>
         <input
           className="search-input"
           aria-label="Tìm bài học"
@@ -136,24 +138,26 @@ export function PracticeLibrary() {
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
-      <div className="filters">
-        {(
-          [
-            ["all", "Tất cả bài"],
-            ["new", "Chưa học"],
-            ["done", "Đã học"],
-          ] as const
-        ).map(([value, label]) => (
-          <button
-            type="button"
-            key={value}
-            className={`filter ${status === value ? "active" : ""}`}
-            onClick={() => setStatus(value)}
-            aria-pressed={status === value}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="filters practice-filters-secondary">
+        <div className="filter-group">
+          {(
+            [
+              ["all", "Tất cả bài"],
+              ["new", "Chưa học"],
+              ["done", "Đã học"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              type="button"
+              key={value}
+              className={`filter ${status === value ? "active" : ""}`}
+              onClick={() => setStatus(value)}
+              aria-pressed={status === value}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <label className="inline-select">
           <span>Mức bài</span>
           <select

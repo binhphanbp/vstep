@@ -53,9 +53,9 @@ const SPEEDS = [0.5, 0.75, 1, 1.25] as const;
 type SpeedValue = (typeof SPEEDS)[number];
 
 const PHASE_STOPS = [
-  { label: "Pha 1 · Chuẩn bị", value: 0.16 },
-  { label: "Pha 2 · Tạo âm", value: 0.52 },
-  { label: "Pha 3 · Nhả hơi", value: 0.88 },
+  { num: "Pha 1", name: "Chuẩn bị", label: "Pha 1 · Chuẩn bị", value: 0.16 },
+  { num: "Pha 2", name: "Tạo âm", label: "Pha 2 · Tạo âm", value: 0.52 },
+  { num: "Pha 3", name: "Nhả hơi", label: "Pha 3 · Nhả hơi", value: 0.88 },
 ] as const;
 
 /** Held in module scope until `onend` so Chrome does not GC utterances mid-speech. */
@@ -1011,6 +1011,11 @@ export function IpaStudio() {
                   min={0}
                   max={100}
                   value={Math.round(animProgress * 100)}
+                  style={
+                    {
+                      "--scrubber-pct": `${Math.round(animProgress * 100)}%`,
+                    } as React.CSSProperties
+                  }
                   aria-label="Kéo để xem từng khung hình chuyển động miệng"
                   onChange={(event) => {
                     stopAnimation();
@@ -1027,13 +1032,19 @@ export function IpaStudio() {
                       key={stop.label}
                       type="button"
                       className={`ipa-phase-btn ${activePhaseIndex === idx ? "active" : ""}`}
+                      aria-label={stop.label}
                       aria-pressed={activePhaseIndex === idx}
                       onClick={() => {
                         stopAnimation();
                         setAnimProgress(stop.value);
                       }}
                     >
-                      {stop.label}
+                      <span className="ipa-phase-num" aria-hidden="true">
+                        {stop.num}
+                      </span>
+                      <span className="ipa-phase-name" aria-hidden="true">
+                        {stop.name}
+                      </span>
                     </button>
                   ))}
                 </div>

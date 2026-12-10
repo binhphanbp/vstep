@@ -58,7 +58,10 @@ export function PaperBank() {
                         : `Đang luyện riêng ${["Nghe", "Đọc", "Viết", "Nói"][latest.stage]}`}
                 </p>
               )}
-              <Link className="button primary" href={`/papers/${paper.id}`}>
+              <Link
+                className={`button ${latest && !latest.finishedAt ? "primary" : "ghost"}`}
+                href={`/papers/${paper.id}`}
+              >
                 {latest && !latest.finishedAt ? "Tiếp tục làm đề" : "Mở đề"}
               </Link>
             </section>

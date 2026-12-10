@@ -189,7 +189,7 @@ export function ExamPage() {
               <Link href="/papers">Mở kho đề 132–135 và Review 13/09</Link> để
               làm với audio và lưu tiến độ riêng từng lượt.
             </div>
-            <div className="filters">
+            <div className="filters exam-mode-filters">
               <button
                 type="button"
                 className={`filter ${!full ? "active" : ""}`}
