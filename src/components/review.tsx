@@ -812,7 +812,7 @@ export function MistakesPage() {
                 {!seen ? (
                   <button
                     type="button"
-                    className="button primary small"
+                    className={`button ${chosen[item.key] !== undefined ? "primary" : "ghost"} small`}
                     onClick={() => review(item.key, item.question.answer)}
                   >
                     <RotateCcw size={14} />

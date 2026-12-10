@@ -1642,7 +1642,7 @@ export function IpaStudio() {
                         className="ipa-token-word"
                         onClick={() => speakText(tok.clean || tok.raw)}
                       >
-                        <strong lang="en">{tok.raw}</strong>
+                        <strong lang="en">{tok.clean || tok.raw}</strong>
                         <Volume2 size={13} />
                       </button>
                       <div className="ipa-token-ipa" lang="en">

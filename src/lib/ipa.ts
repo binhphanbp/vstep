@@ -3557,6 +3557,17 @@ export const COMMON_WORD_IPA: Record<string, CommonWordEntry> = {
   cafe: ["/ˈkæfeɪ/", "n.", "quán cà phê"],
   café: ["/ˈkæfeɪ/", "n.", "quán cà phê"],
   online: ["/ˌɒnˈlaɪn/", "adj. · adv.", "trực tuyến"],
+  wake: ["/weɪk/", "v.", "thức dậy"],
+  up: ["/ʌp/", "adv. · prep.", "lên, dậy"],
+  well: ["/wel/", "adv. · adj.", "tốt, giỏi, khoẻ"],
+  grab: ["/ɡræb/", "v.", "lấy nhanh, nắm lấy"],
+  think: ["/θɪŋk/", "v.", "nghĩ, suy nghĩ"],
+  fresh: ["/freʃ/", "adj.", "tươi, mới mẻ"],
+  coffee: ["/ˈkɒfi/", "n.", "cà phê"],
+  early: ["/ˈɜːli/", "adv. · adj.", "sớm"],
+  beach: ["/biːtʃ/", "n.", "bãi biển"],
+  book: ["/bʊk/", "n. · v.", "quyển sách; đặt chỗ"],
+  visit: ["/ˈvɪzɪt/", "v. · n.", "thăm, ghé thăm"],
 };
 
 const SIBILANT_IDS = new Set(["s", "z", "sh", "zh", "tsh", "dzh"]);
@@ -3713,6 +3724,22 @@ export type ResolvedPronunciationToken = {
   phonemes: IpaPhoneme[];
 };
 
+function cleanConciseMeaning(rawMeaning: string): string {
+  if (!rawMeaning) return "";
+  const stripped = rawMeaning
+    .replace(/\(\([^)]*\)\)/g, "")
+    .replace(/\(\+[^)]*\)/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  const parts = stripped
+    .split(/[;；]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const compact = parts.slice(0, 2).join("; ");
+  if (compact.length <= 68) return compact;
+  return `${compact.slice(0, 65).replace(/[,;\s]+$/, "")}…`;
+}
+
 /**
  * Resolves a single surface word from an English sentence to accurate British RP
  * IPA, Vietnamese meaning, optional `-s/-ed` ending rule hint, and clickable
@@ -3752,17 +3779,29 @@ export async function resolveWordPronunciation(
     };
   }
 
-  const adjusted = entry.ipa
-    ? inflectWordIpa(clean, entry.word, normalizeRpIpa(entry.ipa))
+  const baseLower = entry.word.toLowerCase();
+  const baseOverride = Object.hasOwn(COMMON_WORD_IPA, baseLower)
+    ? COMMON_WORD_IPA[baseLower]
+    : null;
+  const baseIpa = baseOverride
+    ? baseOverride[0]
+    : entry.ipa
+      ? normalizeRpIpa(entry.ipa)
+      : "";
+  const adjusted = baseIpa
+    ? inflectWordIpa(clean, entry.word, baseIpa)
     : { ipa: "" };
   const finalIpa = adjusted.ipa ? normalizeRpIpa(adjusted.ipa) : "";
+  const conciseMeaning = baseOverride
+    ? baseOverride[2]
+    : cleanConciseMeaning(entry.meaning);
 
   return {
     raw,
     clean,
     entry,
     ipa: finalIpa,
-    meaning: entry.meaning,
+    meaning: conciseMeaning,
     endingHint: adjusted.endingHint,
     phonemes: finalIpa ? parseIpaSymbols(finalIpa) : [],
   };
