@@ -22,23 +22,26 @@ test("44 IPA tiles, mouth cross-section states, tricky filter, and counterpart j
   await expect(page.locator(".ipa-tile")).toHaveCount(44);
   await expect(page.locator(".ipa-mouth-svg")).toBeVisible();
 
-  // Default selected sound is /θ/ (thin): voiceless, velum raised
+  // Default selected sound is /θ/ (thin): voiceless, oral airflow, wrong-vs-right contrast & hands-free echo drill
   await expect(page.locator(".ipa-detail-col")).toContainText("/θ/");
+  await expect(page.locator(".ipa-mouth-badges")).toContainText("Hơi ra miệng");
   await expect(page.locator(".ipa-mouth-badges")).toContainText(
-    "Ngạc mềm nâng · Mũi đóng",
+    "Cổ họng: KHÔNG RUNG",
   );
-  await expect(page.locator(".ipa-mouth-badges")).toContainText(
-    "Dây thanh: ĐỨNG YÊN",
-  );
+  await expect(
+    page.getByRole("button", { name: /Nghe sai → chuẩn/ }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Đọc nhại 4 từ" }).click();
+  await expect(page.locator(".ipa-echo-cue")).toBeVisible();
+  await page.getByRole("button", { name: "Dừng đọc nhại" }).click();
+  await expect(page.locator(".ipa-echo-cue")).toHaveCount(0);
 
-  // Switch to nasal /ŋ/ (sing): velum lowers & vocal cords vibrate
+  // Switch to nasal /ŋ/ (sing): nasal airflow & vibrating throat
   await page.getByRole("button", { name: /Âm \/ŋ\// }).click();
   await expect(page.locator(".ipa-detail-col")).toContainText("/ŋ/");
+  await expect(page.locator(".ipa-mouth-badges")).toContainText("Hơi lên mũi");
   await expect(page.locator(".ipa-mouth-badges")).toContainText(
-    "Ngạc mềm hạ · Hơi lên mũi",
-  );
-  await expect(page.locator(".ipa-mouth-badges")).toContainText(
-    "Dây thanh: RUNG",
+    "Cổ họng: RUNG",
   );
 
   // Switch to aspirated /p/ (pea) then use 1-click counterpart jump to /b/
@@ -47,7 +50,7 @@ test("44 IPA tiles, mouth cross-section states, tricky filter, and counterpart j
   await page.getByRole("button", { name: /So với \/b\// }).click();
   await expect(page.locator(".ipa-detail-col")).toContainText("/b/");
   await expect(page.locator(".ipa-mouth-badges")).toContainText(
-    "Dây thanh: RUNG",
+    "Cổ họng: RUNG",
   );
 
   // Filter down to the 16 high-impact Vietnamese-learner sounds
@@ -73,6 +76,22 @@ test("44 IPA tiles, mouth cross-section states, tricky filter, and counterpart j
   await expect(page.locator(".ipa-stage-active-bar")).toContainText("Chặng 1");
   await page.getByRole("button", { name: "Hiện lại đủ 44 âm" }).click();
   await expect(page.locator(".ipa-tile")).toHaveCount(44);
+
+  // 60-second zero-pressure ear diagnostic -> personalized priority sprint
+  await page.getByRole("button", { name: "Kiểm tra 1 phút" }).click();
+  await expect(page.locator(".ipa-diag-banner")).toContainText("Câu 1/5");
+  for (let i = 0; i < 5; i++) {
+    await page.locator(".ipa-diag-choice").first().click();
+    await page
+      .getByRole("button", {
+        name: i === 4 ? "Xem kết quả ưu tiên" : "Câu tiếp theo",
+      })
+      .click();
+  }
+  await expect(page.locator(".ipa-diag-summary")).toBeVisible();
+  await page.getByRole("button", { name: /Luyện ngay .* âm ưu tiên/ }).click();
+  await expect(page.locator(".ipa-warmup-banner")).toBeVisible();
+  await page.getByRole("button", { name: "Thoát lượt" }).click();
 
   await page.getByRole("button", { name: /Luyện nhanh 3 âm hôm nay/ }).click();
   await expect(page.locator(".ipa-warmup-chip")).toHaveCount(3);
@@ -225,7 +244,12 @@ test("mastered progress persists across reload, phase scrubbing works, and sente
 }) => {
   // Provide deterministic browser SpeechRecognition mock to verify Tab 1, Tab 2 & Tab 3 coaching
   await page.addInitScript(() => {
-    const tab1Queue = [["sin"], ["thin"], ["I think this Thursday is healthy"]];
+    const tab1Queue = [
+      ["sin"],
+      ["sin"],
+      ["thin"],
+      ["I think this Thursday is healthy"],
+    ];
     const tab2Queue = [["ship"], ["sheep"]];
     class MockSpeechRecognition {
       lang = "en-GB";
@@ -265,7 +289,8 @@ test("mastered progress persists across reload, phase scrubbing works, and sente
 
   await openIpa(page);
 
-  // Real-time voice checker: Vietnamese confusion trap ("sin" for /θ/) -> kind tongue fix, then "thin" -> praise
+  // Real-time voice checker: Vietnamese confusion trap ("sin" for /θ/) -> kind tongue fix,
+  // 2nd miss triggers anti-frustration rescue, then "thin" -> praise
   const voiceBtn = page.getByRole("button", {
     name: /Nói thử “thin” để Mây nghe/,
   });
@@ -274,6 +299,8 @@ test("mastered progress persists across reload, phase scrubbing works, and sente
   await expect(page.locator(".ipa-voice-feedback.is-trap")).toContainText(
     "Gần được rồi!",
   );
+  await voiceBtn.click();
+  await expect(page.locator(".ipa-rescue-box")).toBeVisible();
   await voiceBtn.click();
   await expect(page.locator(".ipa-voice-feedback.is-matched")).toContainText(
     "Chuẩn rồi!",
@@ -371,4 +398,21 @@ test("mastered progress persists across reload, phase scrubbing works, and sente
   await expect(
     page.locator(".ipa-token-card").filter({ hasText: "7:30" }),
   ).toContainText("/ˈsevn ˈθɜːti/");
+  await expect(
+    page.getByRole("button", { name: "Đọc tách từng từ" }),
+  ).toBeVisible();
+  // Multi-syllable stress cue check ("Visiting another city enjoy")
+  await page
+    .locator("#ipa-sentence-input")
+    .fill("Visiting another city to enjoy");
+  await page.getByRole("button", { name: "Phân tích phiên âm IPA" }).click();
+  await expect(
+    page.locator(".ipa-token-card").filter({ hasText: "Visiting" }),
+  ).toContainText("Nhấn âm 1");
+  await expect(
+    page.locator(".ipa-token-card").filter({ hasText: "another" }),
+  ).toContainText("Nhấn âm 2");
+  await expect(
+    page.locator(".ipa-token-card").filter({ hasText: "enjoy" }),
+  ).toContainText("Nhấn âm 2");
 });

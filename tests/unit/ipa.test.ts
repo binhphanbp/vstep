@@ -19,15 +19,21 @@ import {
 } from "../../src/lib/ipa";
 import {
   IPA_ROADMAP_STAGES,
+  QUICK_DIAGNOSTIC_ITEMS,
   VSTEP_ENDING_RULES,
+  WRONG_VS_RIGHT_CONTRASTS,
   allCoachIdsValid,
   computeRoadmapProgress,
   confidenceMessageForMastered,
+  detectPrimaryStressSyllable,
   evaluateCustomSentenceSpeech,
   evaluateMinimalPairSpeech,
   evaluateSpokenAttempt,
   getPhonemeCoach,
+  getWrongVsRightContrast,
   pickDailyWarmup,
+  plainSoundFeel,
+  summarizeQuickDiagnostic,
 } from "../../src/lib/ipa-coach";
 import { vocabulary } from "../../src/lib/content";
 
@@ -384,6 +390,60 @@ describe("44-phoneme British IPA dataset and helpers", () => {
         expect(rule.examples).toHaveLength(4);
       }
     }
+
+    // Wrong-vs-right acoustic contrasts, plain sound feel, 60s diagnostic, and multi-syllable word stress
+    for (const [id, contrast] of Object.entries(WRONG_VS_RIGHT_CONTRASTS)) {
+      expect(findIpaById(id), `contrast id ${id}`).toBeDefined();
+      expect(contrast.wrongWord).not.toBe(contrast.rightWord);
+      expect(contrast.wrongIpa.startsWith("/")).toBe(true);
+      expect(contrast.rightIpa.startsWith("/")).toBe(true);
+    }
+    expect(getWrongVsRightContrast(th)?.wrongWord).toBe("sin");
+    expect(getWrongVsRightContrast(th)?.rightWord).toBe("thin");
+    for (const p of IPA_PHONEMES) {
+      expect(plainSoundFeel(p).length).toBeGreaterThan(8);
+    }
+
+    expect(QUICK_DIAGNOSTIC_ITEMS).toHaveLength(5);
+    for (const item of QUICK_DIAGNOSTIC_ITEMS) {
+      expect(findIpaById(item.soundId)).toBeDefined();
+    }
+    const diagAllRight = summarizeQuickDiagnostic([
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
+    expect(diagAllRight.missedSoundIds).toEqual([]);
+    expect(diagAllRight.recommendedSoundIds).toHaveLength(3);
+    const diagSomeWrong = summarizeQuickDiagnostic([
+      false,
+      true,
+      false,
+      true,
+      true,
+    ]);
+    expect(diagSomeWrong.missedSoundIds).toEqual(["th-voiceless", "sh"]);
+    expect(diagSomeWrong.recommendedSoundIds).toEqual(["th-voiceless", "sh"]);
+
+    expect(detectPrimaryStressSyllable("/ˈvɪzɪtɪŋ/")).toEqual({
+      syllableCount: 3,
+      stressedIndex: 1,
+    });
+    expect(detectPrimaryStressSyllable("/əˈnʌðə/")).toEqual({
+      syllableCount: 3,
+      stressedIndex: 2,
+    });
+    expect(detectPrimaryStressSyllable("/ɪnˈdʒɔɪ/")).toEqual({
+      syllableCount: 2,
+      stressedIndex: 2,
+    });
+    expect(detectPrimaryStressSyllable("/ˈləʊkl/")).toEqual({
+      syllableCount: 2,
+      stressedIndex: 1,
+    });
+    expect(detectPrimaryStressSyllable("/ɡɪvz/")).toBeNull();
 
     const fSound = findIpaById("f")!;
     expect(

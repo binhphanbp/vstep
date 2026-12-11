@@ -251,14 +251,12 @@ export function IpaMouthSvg({ phoneme, progress, playing }: Props) {
     <div className="ipa-mouth-stage">
       <div className="ipa-mouth-badges" aria-hidden="true">
         <span className={`ipa-state-chip ${mouth.velumOpen ? "is-nasal" : ""}`}>
-          {mouth.velumOpen
-            ? "Ngạc mềm hạ · Hơi lên mũi"
-            : "Ngạc mềm nâng · Mũi đóng"}
+          {mouth.velumOpen ? "Hơi lên mũi" : "Hơi ra miệng"}
         </span>
         <span
           className={`ipa-state-chip ${voiced ? "is-voiced" : "is-unvoiced"}`}
         >
-          {voiced ? "Dây thanh: RUNG" : "Dây thanh: ĐỨNG YÊN"}
+          {voiced ? "Cổ họng: RUNG" : "Cổ họng: KHÔNG RUNG"}
         </span>
         <span className="ipa-state-chip">{mouthPostureBadge(phoneme)}</span>
       </div>

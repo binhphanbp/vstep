@@ -1362,7 +1362,7 @@ export const VSTEP_ENDING_RULES: readonly EndingRuleGroup[] = [
  */
 export function confidenceMessageForMastered(masteredCount: number): string {
   if (masteredCount <= 0) {
-    return "Chỉ cần thử 1 âm đầu tiên là đã bắt đầu rồi — chưa cần hoàn hảo ngay đâu!";
+    return "Chỉ cần thử 1 âm đầu tiên — chưa cần hoàn hảo ngay đâu!";
   }
   if (masteredCount < 4) {
     return `Khởi đầu rất êm (${masteredCount}/44 âm)! Miệng đang dần quen khẩu hình mới rồi đó.`;
@@ -1561,4 +1561,383 @@ export function evaluateCustomSentenceSpeech(
     guidance:
       "Đừng đọc vội cả câu dài — bấm nghe chậm 0.75x rồi luyện riêng từng từ gợi ý bên dưới, lần sau sẽ sáng giọng hơn hẳn nhé!",
   };
+}
+
+export type WrongVsRightContrast = {
+  wrongWord: string;
+  wrongIpa: string;
+  rightWord: string;
+  rightIpa: string;
+  tip: string;
+};
+
+/**
+ * Real-word acoustic contrasts between the typical Vietnamese pronunciation habit
+ * and the target British RP sound so beginners hear *why* a word sounds different.
+ */
+export const WRONG_VS_RIGHT_CONTRASTS: Record<string, WrongVsRightContrast> = {
+  "th-voiceless": {
+    wrongWord: "sin",
+    wrongIpa: "/sɪn/",
+    rightWord: "thin",
+    rightIpa: "/θɪn/",
+    tip: "Thè nhẹ đầu lưỡi giữa 2 răng thay vì kéo ngang thành /s/.",
+  },
+  "th-voiced": {
+    wrongWord: "den",
+    wrongIpa: "/den/",
+    rightWord: "then",
+    rightIpa: "/ðen/",
+    tip: "Kẹp nhẹ đầu lưỡi giữa 2 răng và rung cổ thay vì bật cứng /d/.",
+  },
+  "i-long": {
+    wrongWord: "ship",
+    wrongIpa: "/ʃɪp/",
+    rightWord: "sheep",
+    rightIpa: "/ʃiːp/",
+    tip: "Cười kéo khoé miệng ngang và giữ hơi dài gấp đôi.",
+  },
+  "i-short": {
+    wrongWord: "sheep",
+    wrongIpa: "/ʃiːp/",
+    rightWord: "ship",
+    rightIpa: "/ʃɪp/",
+    tip: "Thả lỏng môi, ngả nhẹ sang “ê” và ngắt thật gọn.",
+  },
+  "u-long": {
+    wrongWord: "full",
+    wrongIpa: "/fʊl/",
+    rightWord: "fool",
+    rightIpa: "/fuːl/",
+    tip: "Chu môi tròn nhỏ ra trước và kéo dài luồng hơi.",
+  },
+  "u-short": {
+    wrongWord: "fool",
+    wrongIpa: "/fuːl/",
+    rightWord: "full",
+    rightIpa: "/fʊl/",
+    tip: "Thả lỏng môi (không chu nhọn) và ngắt âm thật gọn.",
+  },
+  ae: {
+    wrongWord: "bed",
+    wrongIpa: "/bed/",
+    rightWord: "bad",
+    rightIpa: "/bæd/",
+    tip: "Hạ cằm sâu gấp đôi như sắp đọc “a” rồi bật ra “e”.",
+  },
+  "e-short": {
+    wrongWord: "bad",
+    wrongIpa: "/bæd/",
+    rightWord: "bed",
+    rightIpa: "/bed/",
+    tip: "Khép hàm gọn hơn, đọc dứt khoát đúng âm “e”.",
+  },
+  "er-long": {
+    wrongWord: "walk",
+    wrongIpa: "/wɔːk/",
+    rightWord: "work",
+    rightIpa: "/wɜːk/",
+    tip: "Không tròn môi thành “o” — giữ môi thư giãn và kéo âm “ơ” ấm.",
+  },
+  "o-long": {
+    wrongWord: "work",
+    wrongIpa: "/wɜːk/",
+    rightWord: "walk",
+    rightIpa: "/wɔːk/",
+    tip: "Chu môi tròn gọn thành chữ O nhỏ và kéo dài hơi.",
+  },
+  uh: {
+    wrongWord: "cart",
+    wrongIpa: "/kɑːt/",
+    rightWord: "cut",
+    rightIpa: "/kʌt/",
+    tip: "Ngắt thật gọn 1 nhịp giống âm “â” tiếng Việt.",
+  },
+  "a-long": {
+    wrongWord: "cut",
+    wrongIpa: "/kʌt/",
+    rightWord: "cart",
+    rightIpa: "/kɑːt/",
+    tip: "Mở sâu cổ họng và kéo dài âm “a” ấm hơn.",
+  },
+  sh: {
+    wrongWord: "see",
+    wrongIpa: "/siː/",
+    rightWord: "she",
+    rightIpa: "/ʃiː/",
+    tip: "Chu tròn 2 môi ra trước khi thổi gió êm.",
+  },
+  s: {
+    wrongWord: "she",
+    wrongIpa: "/ʃiː/",
+    rightWord: "see",
+    rightIpa: "/siː/",
+    tip: "Kéo nhẹ khoé miệng ngang thay vì chu môi.",
+  },
+  tsh: {
+    wrongWord: "sheep",
+    wrongIpa: "/ʃiːp/",
+    rightWord: "cheap",
+    rightIpa: "/tʃiːp/",
+    tip: "Chặn hơi 1 nhịp bằng đầu lưỡi rồi bật sắc dứt khoát.",
+  },
+  dzh: {
+    wrongWord: "tune",
+    wrongIpa: "/tjuːn/",
+    rightWord: "June",
+    rightIpa: "/dʒuːn/",
+    tip: "Chu môi tròn như /tʃ/ và rung cổ họng dày.",
+  },
+  zh: {
+    wrongWord: "mission",
+    wrongIpa: "/ˈmɪʃn/",
+    rightWord: "vision",
+    rightIpa: "/ˈvɪʒn/",
+    tip: "Giữ khẩu hình chu môi như /ʃ/ nhưng thêm độ rung cổ họng.",
+  },
+  p: {
+    wrongWord: "bee",
+    wrongIpa: "/biː/",
+    rightWord: "pea",
+    rightIpa: "/piː/",
+    tip: "Không rung cổ — bật làn gió mạnh ra lòng bàn tay.",
+  },
+  t: {
+    wrongWord: "day",
+    wrongIpa: "/deɪ/",
+    rightWord: "tea",
+    rightIpa: "/tiː/",
+    tip: "Đặt lưỡi sau gờ lợi răng trên và bật gió sắc.",
+  },
+  k: {
+    wrongWord: "goal",
+    wrongIpa: "/ɡəʊl/",
+    rightWord: "coal",
+    rightIpa: "/kəʊl/",
+    tip: "Bật hơi mạnh từ cuống lưỡi, cổ họng đứng yên.",
+  },
+  l: {
+    wrongWord: "right",
+    wrongIpa: "/raɪt/",
+    rightWord: "light",
+    rightIpa: "/laɪt/",
+    tip: "Đầu lưỡi chạm chắc lên gờ lợi sau răng trên.",
+  },
+  r: {
+    wrongWord: "light",
+    wrongIpa: "/laɪt/",
+    rightWord: "right",
+    rightIpa: "/raɪt/",
+    tip: "Cong nhẹ đầu lưỡi lơ lửng, KHÔNG chạm vòm miệng.",
+  },
+  ng: {
+    wrongWord: "sin",
+    wrongIpa: "/sɪn/",
+    rightWord: "sing",
+    rightIpa: "/sɪŋ/",
+    tip: "Nâng cuống lưỡi và để hơi vang lên mũi thay vì chạm đầu lưỡi.",
+  },
+  v: {
+    wrongWord: "fine",
+    wrongIpa: "/faɪn/",
+    rightWord: "vine",
+    rightIpa: "/vaɪn/",
+    tip: "Đặt răng cửa trên chạm môi dưới và rung cổ rõ.",
+  },
+  z: {
+    wrongWord: "sip",
+    wrongIpa: "/sɪp/",
+    rightWord: "zip",
+    rightIpa: "/zɪp/",
+    tip: "Giữ nguyên khẩu hình /s/ nhưng rung cổ thành tiếng ong.",
+  },
+  ei: {
+    wrongWord: "wet",
+    wrongIpa: "/wet/",
+    rightWord: "wait",
+    rightIpa: "/weɪt/",
+    tip: "Lướt trọn từ “e” sang “i” thay vì dừng ngắn ở /e/.",
+  },
+  ou: {
+    wrongWord: "saw",
+    wrongIpa: "/sɔː/",
+    rightWord: "so",
+    rightIpa: "/səʊ/",
+    tip: "Bắt đầu nhẹ từ /ə/ rồi khép tròn môi về /ʊ/ ở cuối.",
+  },
+};
+
+export function getWrongVsRightContrast(
+  phoneme: IpaPhoneme,
+): WrongVsRightContrast | null {
+  return WRONG_VS_RIGHT_CONTRASTS[phoneme.id] ?? null;
+}
+
+/**
+ * Plain-Vietnamese 1-line sound feel for weak learners (no phonetics jargon like
+ * "Phụ âm xát răng" on the main header).
+ */
+export function plainSoundFeel(phoneme: IpaPhoneme): string {
+  if (phoneme.group === "monophthong") {
+    return phoneme.symbol.includes("ː")
+      ? "Nguyên âm dài · Rung cổ"
+      : "Nguyên âm ngắn · Gọn hơi";
+  }
+  if (phoneme.group === "diphthong") {
+    return "Lướt mượt 2 khẩu hình · Rung cổ";
+  }
+  if (phoneme.mouth.velumOpen) {
+    return "Âm mũi · Hơi lên mũi & rung cổ";
+  }
+  if (phoneme.mouth.airflow === "plosive") {
+    return phoneme.voiced ? "Bật êm · Rung cổ" : "Bật gió mạnh · Không rung cổ";
+  }
+  if (phoneme.mouth.airflow === "affricate") {
+    return phoneme.voiced
+      ? "Chu môi bật rung · Rung cổ"
+      : "Chu môi bật sắc · Không rung cổ";
+  }
+  if (phoneme.mouth.airflow === "fricative") {
+    return phoneme.voiced
+      ? "Thổi gió rung · Rung cổ"
+      : "Thổi gió êm · Không rung cổ";
+  }
+  return "Lướt mềm · Rung cổ";
+}
+
+export type QuickDiagnosticItem = {
+  id: string;
+  soundId: string;
+  soundLabel: string;
+  target: { word: string; ipa: string; meaning: string };
+  distractor: { word: string; ipa: string; meaning: string };
+  /** Which visual slot holds the target word so left/right positions vary predictably. */
+  targetSide: "a" | "b";
+  hint: string;
+};
+
+/**
+ * Zero-pressure 60-second ear check covering the 5 highest-impact Vietnamese
+ * pronunciation blind spots — requires zero microphone so shy learners can start anywhere.
+ */
+export const QUICK_DIAGNOSTIC_ITEMS: readonly QuickDiagnosticItem[] = [
+  {
+    id: "diag-th",
+    soundId: "th-voiceless",
+    soundLabel: "/θ/",
+    target: { word: "think", ipa: "/θɪŋk/", meaning: "suy nghĩ" },
+    distractor: { word: "sink", ipa: "/sɪŋk/", meaning: "bồn rửa" },
+    targetSide: "a",
+    hint: "/θ/ có hơi gió êm từ đầu lưỡi giữa 2 răng, mềm hơn /s/ sắc.",
+  },
+  {
+    id: "diag-i-long",
+    soundId: "i-long",
+    soundLabel: "/iː/",
+    target: { word: "sheep", ipa: "/ʃiːp/", meaning: "con cừu" },
+    distractor: { word: "ship", ipa: "/ʃɪp/", meaning: "con tàu" },
+    targetSide: "b",
+    hint: "/iː/ kéo dài gần gấp đôi và căng khoé miệng hơn /ɪ/ ngắn.",
+  },
+  {
+    id: "diag-sh",
+    soundId: "sh",
+    soundLabel: "/ʃ/",
+    target: { word: "she", ipa: "/ʃiː/", meaning: "cô ấy" },
+    distractor: { word: "see", ipa: "/siː/", meaning: "nhìn thấy" },
+    targetSide: "a",
+    hint: "/ʃ/ chu môi tròn nên tiếng gió trầm và dày hơn /s/.",
+  },
+  {
+    id: "diag-tsh",
+    soundId: "tsh",
+    soundLabel: "/tʃ/",
+    target: { word: "cheap", ipa: "/tʃiːp/", meaning: "giá rẻ" },
+    distractor: { word: "sheep", ipa: "/ʃiːp/", meaning: "con cừu" },
+    targetSide: "b",
+    hint: "/tʃ/ mở đầu bằng nhịp bật sắc gọn, khác với /ʃ/ thổi êm dài.",
+  },
+  {
+    id: "diag-er",
+    soundId: "er-long",
+    soundLabel: "/ɜː/",
+    target: { word: "work", ipa: "/wɜːk/", meaning: "làm việc" },
+    distractor: { word: "walk", ipa: "/wɔːk/", meaning: "đi bộ" },
+    targetSide: "a",
+    hint: "/ɜː/ nghe giống “ơ” ấm và thư giãn, khác “o” tròn môi của /ɔː/.",
+  },
+];
+
+export type QuickDiagnosticSummary = {
+  correctCount: number;
+  totalCount: number;
+  missedSoundIds: string[];
+  recommendedSoundIds: string[];
+  headline: string;
+  guidance: string;
+};
+
+export function summarizeQuickDiagnostic(
+  results: readonly boolean[],
+): QuickDiagnosticSummary {
+  const totalCount = QUICK_DIAGNOSTIC_ITEMS.length;
+  const correctCount = results.filter(Boolean).length;
+  const missedSoundIds = QUICK_DIAGNOSTIC_ITEMS.filter(
+    (_, idx) => results[idx] === false,
+  ).map((item) => item.soundId);
+
+  if (missedSoundIds.length === 0) {
+    return {
+      correctCount,
+      totalCount,
+      missedSoundIds: [],
+      recommendedSoundIds: ["th-voiceless", "i-long", "er-long"],
+      headline: `Tai Gùa rất tinh (${correctCount}/${totalCount} câu đúng hết)!`,
+      guidance:
+        "Tai đã phân biệt chuẩn cả 5 cặp dễ nhầm nhất rồi — giờ chỉ cần luyện khẩu hình 3 âm vàng để miệng nói mượt theo tai nhé!",
+    };
+  }
+
+  const focusIds = missedSoundIds.slice(0, 3);
+  return {
+    correctCount,
+    totalCount,
+    missedSoundIds,
+    recommendedSoundIds: focusIds,
+    headline:
+      correctCount >= 3
+        ? `Rất tốt (${correctCount}/${totalCount})! Mây đã khoanh gọn ${missedSoundIds.length} âm cần ưu tiên nhất cho Gùa.`
+        : `Tuyệt vời — Gùa vừa tìm đúng ${missedSoundIds.length} âm hay làm mình lúng túng nhất!`,
+    guidance:
+      "Thay vì ôm cả 44 âm, chỉ cần bấm nút bên dưới luyện đúng nhóm âm ưu tiên này trong 3 phút là giọng nói nghe rõ nét hơn hẳn luôn!",
+  };
+}
+
+const VOWEL_NUCLEUS_RE =
+  /(ɪə|eə|ʊə|eɪ|aɪ|ɔɪ|əʊ|aʊ|iː|uː|ɜː|ɔː|ɑː|[ɪeæʌɒʊəiu])/g;
+
+/**
+ * Identifies which syllable carries primary word stress (`ˈ`) for multi-syllable
+ * British RP transcriptions (e.g. `/əˈnʌðə/` -> syllable 2 of 3).
+ */
+export function detectPrimaryStressSyllable(
+  ipa: string,
+): { syllableCount: number; stressedIndex: number } | null {
+  const clean = ipa.replace(/^\/+|\/+$/g, "").trim();
+  if (!clean || !clean.includes("ˈ")) return null;
+  const stressPos = clean.indexOf("ˈ");
+  const allNuclei = clean.match(VOWEL_NUCLEUS_RE) ?? [];
+  // British RP syllabic final /l/ or /n/ after a consonant (e.g. /ˈpiːpl/, /ˈləʊkl/, /ˈlɪsn/)
+  const hasSyllabicTail =
+    /[pbtdkɡfvθðszʃʒmŋ][ln](?:[szd])?$/.test(clean) &&
+    !/(ɪə|eə|ʊə|eɪ|aɪ|ɔɪ|əʊ|aʊ|iː|uː|ɜː|ɔː|ɑː|[ɪeæʌɒʊəiu])[ln](?:[szd])?$/.test(
+      clean,
+    );
+  const syllableCount = allNuclei.length + (hasSyllabicTail ? 1 : 0);
+  if (syllableCount < 2) return null;
+
+  const beforeStress = clean.slice(0, stressPos);
+  const beforeCount = (beforeStress.match(VOWEL_NUCLEUS_RE) ?? []).length;
+  const stressedIndex = Math.min(syllableCount, beforeCount + 1);
+  return { syllableCount, stressedIndex };
 }
