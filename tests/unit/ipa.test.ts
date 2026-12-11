@@ -19,6 +19,7 @@ import {
 } from "../../src/lib/ipa";
 import {
   IPA_ROADMAP_STAGES,
+  VSTEP_ENDING_RULES,
   allCoachIdsValid,
   computeRoadmapProgress,
   confidenceMessageForMastered,
@@ -374,6 +375,15 @@ describe("44-phoneme British IPA dataset and helpers", () => {
     const sentRetry = evaluateCustomSentenceSpeech(sampleTokens, ["I"]);
     expect(sentRetry.status).toBe("retry");
     expect(sentRetry.missedTokens.map((t) => t.clean)).toContain("think");
+
+    // 60-second VSTEP -s/-es and -ed endings kit completeness
+    expect(VSTEP_ENDING_RULES).toHaveLength(2);
+    for (const group of VSTEP_ENDING_RULES) {
+      expect(group.rules).toHaveLength(3);
+      for (const rule of group.rules) {
+        expect(rule.examples).toHaveLength(4);
+      }
+    }
 
     const fSound = findIpaById("f")!;
     expect(

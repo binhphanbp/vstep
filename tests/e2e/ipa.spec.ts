@@ -120,6 +120,13 @@ test("minimal pairs studio supports listening quiz and jumping back to a sound m
     "Hoàn thành lượt 5 câu",
   );
 
+  // 60-second VSTEP -s/-es & -ed mastery kit on Tab 2
+  await expect(page.locator(".ipa-endings-card")).toContainText(
+    "Đuôi -s / -es",
+  );
+  await page.getByRole("button", { name: "Đuôi -ed" }).click();
+  await expect(page.locator(".ipa-endings-card")).toContainText("worked");
+
   // Jump straight to the /θ/ mouth model on Tab 1
   await page.getByRole("button", { name: "Khẩu hình /θ/" }).click();
   await expect(
@@ -144,7 +151,7 @@ test("sentence IPA transcriber resolves words via Mây dictionary and jumps to m
     page.locator(".ipa-token-card").filter({ hasText: "think" }),
   ).toContainText("θ");
 
-  // Click the /θ/ phoneme chip inside "think" to inspect its mouth model
+  // Click the /θ/ phoneme chip inside "think" to inspect its mouth model, then return cleanly to Tab 3
   await page
     .locator(".ipa-token-card")
     .filter({ hasText: "think" })
@@ -154,6 +161,18 @@ test("sentence IPA transcriber resolves words via Mây dictionary and jumps to m
     page.getByRole("tab", { name: "Bảng 44 âm IPA" }),
   ).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".ipa-detail-col")).toContainText("/θ/");
+  await page
+    .getByRole("button", { name: "Quay lại câu đang luyện ở Tab 3" })
+    .click();
+  await expect(
+    page.getByRole("tab", { name: "Tra phiên âm câu nói" }),
+  ).toHaveAttribute("aria-selected", "true");
+
+  // Launch a custom 3-sound guided sprint directly from this sentence's tricky sounds
+  await page
+    .getByRole("button", { name: /Luyện nhanh .* âm khó trong câu này/ })
+    .click();
+  await expect(page.locator(".ipa-warmup-checklist")).toBeVisible();
 });
 
 test("all three /ipa tabs pass WCAG 2.2 AA accessibility and stay overflow-free on mobile", async ({

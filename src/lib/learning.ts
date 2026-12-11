@@ -425,6 +425,8 @@ export const stateSchema = z
     customWords: z.optional(
       z.array(customWordSchema).check(z.maxLength(CUSTOM_WORD_LIMIT)),
     ),
+    /** IPA phoneme IDs marked mastered in `/ipa`, synced and backed up with study progress. */
+    ipaMastered: z.optional(z.array(limitedString(32)).check(z.maxLength(64))),
     /**
      * One copy of each lesson version the learner has actually worked, keyed
      * `lessonId@vN`. Measured before this existed: after three months of

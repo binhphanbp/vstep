@@ -10,6 +10,7 @@ import {
 } from "react";
 import {
   Activity,
+  ArrowLeft,
   ArrowLeftRight,
   ArrowRight,
   ArrowUp,
@@ -61,6 +62,7 @@ import {
   evaluateSpokenAttempt,
   getPhonemeCoach,
   pickDailyWarmup,
+  VSTEP_ENDING_RULES,
   type HandCheckKind,
   type SentenceSpeechReview,
   type VoiceCheckOutcome,
@@ -213,7 +215,7 @@ function renderHighlightedWord(word: string, highlight: string) {
 }
 
 export function IpaStudio() {
-  const { state } = useStudy();
+  const { state, update } = useStudy();
   const [tab, setTab] = useState<StudioTab>("chart");
   const [selectedId, setSelectedId] = useState<string>("th-voiceless");
   const [chartFilter, setChartFilter] = useState<ChartFilter>("all");
@@ -221,8 +223,20 @@ export function IpaStudio() {
   const [warmupIds, setWarmupIds] = useState<string[] | null>(null);
   const [warmupIndex, setWarmupIndex] = useState(0);
   const [warmupDone, setWarmupDone] = useState(false);
+  const [warmupSteps, setWarmupSteps] = useState({
+    listen: false,
+    speak: false,
+    sentence: false,
+  });
+  const [returnToTranscribe, setReturnToTranscribe] = useState(false);
+  const [endingTab, setEndingTab] = useState<"s-es" | "ed">("s-es");
   const recentWarmupIdsRef = useRef<string[]>([]);
-  const [masteredIds, setMasteredIds] = useState<string[]>([]);
+  const [legacyMastered, setLegacyMastered] = useState<string[]>([]);
+  const masteredIds = useMemo(() => {
+    const fromState = state.ipaMastered ?? [];
+    if (legacyMastered.length === 0) return fromState;
+    return [...new Set([...fromState, ...legacyMastered])];
+  }, [legacyMastered, state.ipaMastered]);
   const [speed, setSpeed] = useState<SpeedValue>(0.75);
   const [playingAnim, setPlayingAnim] = useState(false);
   const [animProgress, setAnimProgress] = useState(0.54);
@@ -509,6 +523,9 @@ export function IpaStudio() {
       const effectiveRate = rateOverride ?? speed;
       runMouthAnimation(effectiveRate);
       speakText(target.anchor.word, effectiveRate);
+      setWarmupSteps((prev) =>
+        prev.listen ? prev : { ...prev, listen: true },
+      );
     },
     [runMouthAnimation, speakText, speed],
   );
@@ -517,6 +534,7 @@ export function IpaStudio() {
     (next: IpaPhoneme, autoPlay = true, scrollOnMobile = false) => {
       setSelectedId(next.id);
       setVoiceTargetWord(next.anchor.word);
+      setWarmupSteps({ listen: autoPlay, speak: false, sentence: false });
       clearMic();
       if (autoPlay) {
         playPhonemeDemo(next);
@@ -540,15 +558,29 @@ export function IpaStudio() {
     [clearMic, playPhonemeDemo, stopAnimation],
   );
 
-  const startDailyWarmup = (rotateFromCurrent = false) => {
-    const exclude = rotateFromCurrent
-      ? [...new Set([...recentWarmupIdsRef.current, ...(warmupIds ?? [])])]
-      : [];
-    const picked = pickDailyWarmup(masteredIds, 3, exclude);
-    recentWarmupIdsRef.current = rotateFromCurrent
-      ? [...new Set([...exclude, ...picked])]
-      : [...picked];
-    setWarmupIds(picked);
+  const startDailyWarmup = (
+    rotateFromCurrent = false,
+    customIds?: readonly string[],
+  ) => {
+    const picked =
+      customIds && customIds.length > 0
+        ? customIds.slice(0, 3)
+        : (() => {
+            const exclude = rotateFromCurrent
+              ? [
+                  ...new Set([
+                    ...recentWarmupIdsRef.current,
+                    ...(warmupIds ?? []),
+                  ]),
+                ]
+              : [];
+            const nextPicked = pickDailyWarmup(masteredIds, 3, exclude);
+            recentWarmupIdsRef.current = rotateFromCurrent
+              ? [...new Set([...exclude, ...nextPicked])]
+              : [...nextPicked];
+            return nextPicked;
+          })();
+    setWarmupIds([...picked]);
     setWarmupIndex(0);
     setWarmupDone(false);
     setActiveStageId(null);
@@ -617,6 +649,11 @@ export function IpaStudio() {
           mode,
         );
         setVoiceOutcome({ mode, result: evaluated });
+        setWarmupSteps((prev) =>
+          mode === "word"
+            ? { ...prev, speak: true }
+            : { ...prev, sentence: true },
+        );
       };
       rec.onerror = (event) => {
         const code = event.error ?? "";
@@ -892,20 +929,23 @@ export function IpaStudio() {
     }
   };
 
-  const toggleMastered = useCallback((id: string) => {
-    setMasteredIds((prev) => {
-      const next = prev.includes(id)
-        ? prev.filter((item) => item !== id)
-        : [...prev, id];
+  const toggleMastered = useCallback(
+    (id: string) => {
+      const next = masteredIds.includes(id)
+        ? masteredIds.filter((item) => item !== id)
+        : [...masteredIds, id];
+      setLegacyMastered([]);
       writeMasteredPhonemes(next);
-      return next;
-    });
-  }, []);
+      update((s) => ({ ...s, ipaMastered: next }));
+    },
+    [masteredIds, update],
+  );
 
   const jumpToPhonemeFromOtherTab = useCallback(
-    (id: string) => {
+    (id: string, fromTranscribe = false) => {
       const target = findIpaById(id);
       if (!target) return;
+      setReturnToTranscribe(fromTranscribe);
       setChartFilter("all");
       setActiveStageId(null);
       setTab("chart");
@@ -962,7 +1002,7 @@ export function IpaStudio() {
     [orderedVisible, phoneme.id, selectPhoneme],
   );
 
-  // Pre-warm Chrome voices, restore mastered IDs, and honor optional `?sound=<id>` link.
+  // Pre-warm Chrome voices, restore legacy mastered IDs, and honor optional `?sound=<id>` or `?tab=transcribe&sentence=...` links.
   useEffect(() => {
     const synth = window.speechSynthesis;
     synth?.getVoices();
@@ -971,14 +1011,45 @@ export function IpaStudio() {
     };
     synth?.addEventListener?.("voiceschanged", onVoicesChanged);
 
-    const initialSound = new URLSearchParams(window.location.search).get(
-      "sound",
-    );
+    const params = new URLSearchParams(window.location.search);
+    const initialSound = params.get("sound");
+    const initialTab = params.get("tab");
+    const initialSentence = params.get("sentence")?.trim();
     const savedMastered = readMasteredPhonemes();
     const initRaf = window.requestAnimationFrame(() => {
-      if (savedMastered.length > 0) setMasteredIds(savedMastered);
+      if (savedMastered.length > 0) setLegacyMastered(savedMastered);
       if (initialSound && findIpaById(initialSound)) {
         setSelectedId(initialSound);
+      }
+      if (initialTab === "pairs") {
+        setTab("pairs");
+      } else if (initialTab === "transcribe" || initialSentence) {
+        const textToTranscribe =
+          initialSentence || PRONUNCIATION_DRILLS[0].sentence;
+        if (initialSentence) setSentence(initialSentence);
+        setTab("transcribe");
+        const seq = ++lookupSeqRef.current;
+        const rawWords = textToTranscribe
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 40);
+        if (rawWords.length > 0) {
+          setLookupBusy(true);
+          void Promise.all(
+            rawWords.map((raw) =>
+              resolveWordPronunciation(raw, lookupSelection),
+            ),
+          ).then((resolved) => {
+            if (seq !== lookupSeqRef.current) return;
+            setTokens(
+              resolved.filter(
+                (item): item is ResolvedPronunciationToken => item !== null,
+              ),
+            );
+            setLookupCount((c) => c + 1);
+            setLookupBusy(false);
+          });
+        }
       }
     });
 
@@ -1071,6 +1142,7 @@ export function IpaStudio() {
           const nextUrl = URL.createObjectURL(blob);
           micUrlRef.current = nextUrl;
           setMicUrl(nextUrl);
+          setWarmupSteps((prev) => ({ ...prev, speak: true }));
         }
       };
       recorder.onerror = () => {
@@ -1503,6 +1575,48 @@ export function IpaStudio() {
                         Thoát lượt
                       </button>
                     </div>
+                    <div
+                      className="ipa-warmup-checklist"
+                      aria-label="3 bước nhỏ cho âm đang luyện"
+                    >
+                      <span
+                        className={`ipa-step-pill ${warmupSteps.listen ? "is-done" : ""}`}
+                      >
+                        {warmupSteps.listen ? (
+                          <Check size={12} strokeWidth={3} aria-hidden="true" />
+                        ) : (
+                          <span>1</span>
+                        )}
+                        Nghe &amp; xem miệng
+                      </span>
+                      <span
+                        className={`ipa-step-pill ${warmupSteps.speak ? "is-done" : ""}`}
+                      >
+                        {warmupSteps.speak ? (
+                          <Check size={12} strokeWidth={3} aria-hidden="true" />
+                        ) : (
+                          <span>2</span>
+                        )}
+                        Thử nói / tự thu
+                      </span>
+                      <span
+                        className={`ipa-step-pill ${warmupSteps.sentence ? "is-done" : ""}`}
+                      >
+                        {warmupSteps.sentence ? (
+                          <Check size={12} strokeWidth={3} aria-hidden="true" />
+                        ) : (
+                          <span>3</span>
+                        )}
+                        Đọc câu ngắn
+                      </span>
+                      {warmupSteps.listen &&
+                        warmupSteps.speak &&
+                        warmupSteps.sentence && (
+                          <span className="ipa-step-all-done">
+                            Đủ cả 3 bước rồi — rất chắc tay!
+                          </span>
+                        )}
+                    </div>
                   </div>
                 )}
               </div>
@@ -1637,6 +1751,19 @@ export function IpaStudio() {
               className="panel ipa-detail-col"
               aria-label="Mô phỏng khẩu hình và cách phát âm chi tiết"
             >
+              {returnToTranscribe && (
+                <button
+                  type="button"
+                  className="ipa-return-transcribe"
+                  onClick={() => {
+                    setReturnToTranscribe(false);
+                    openTranscribeTab();
+                  }}
+                >
+                  <ArrowLeft size={14} />
+                  Quay lại câu đang luyện ở Tab 3
+                </button>
+              )}
               <div className="ipa-detail-head">
                 <div className="ipa-detail-title">
                   <span className="ipa-hero-symbol" lang="en">
@@ -1992,7 +2119,10 @@ export function IpaStudio() {
                   <button
                     type="button"
                     className="button secondary small"
-                    onClick={() => speakText(coach.miniSentence.text, 0.7)}
+                    onClick={() => {
+                      setWarmupSteps((prev) => ({ ...prev, sentence: true }));
+                      speakText(coach.miniSentence.text, 0.7);
+                    }}
                   >
                     <Volume2 size={14} />
                     Nghe chậm 0.7x
@@ -2000,7 +2130,10 @@ export function IpaStudio() {
                   <button
                     type="button"
                     className="button secondary small"
-                    onClick={() => speakText(coach.miniSentence.text, 1)}
+                    onClick={() => {
+                      setWarmupSteps((prev) => ({ ...prev, sentence: true }));
+                      speakText(coach.miniSentence.text, 1);
+                    }}
                   >
                     <Play size={14} />
                     Nghe tự nhiên 1x
@@ -2242,7 +2375,7 @@ export function IpaStudio() {
                   >
                     <button
                       type="button"
-                      className="ipa-pair-word"
+                      className={`ipa-pair-word ${activeSpokenWord === pair.a.word ? "is-speaking" : ""}`}
                       onClick={() => {
                         setPairSpeakIndex(idx);
                         speakText(pair.a.word);
@@ -2273,7 +2406,7 @@ export function IpaStudio() {
 
                     <button
                       type="button"
-                      className="ipa-pair-word"
+                      className={`ipa-pair-word ${activeSpokenWord === pair.b.word ? "is-speaking" : ""}`}
                       onClick={() => {
                         setPairSpeakIndex(idx);
                         speakText(pair.b.word);
@@ -2574,6 +2707,84 @@ export function IpaStudio() {
               )}
             </aside>
           </div>
+
+          {/* 60-Second VSTEP -s/-es & -ed Endings Mastery Kit */}
+          {(() => {
+            const activeEnding =
+              VSTEP_ENDING_RULES.find((item) => item.id === endingTab) ??
+              VSTEP_ENDING_RULES[0];
+            return (
+              <section
+                className="panel ipa-endings-card"
+                aria-label="Bí kíp 60 giây đọc chuẩn đuôi -s/-es và -ed cho Speaking VSTEP"
+              >
+                <div className="ipa-endings-head">
+                  <div>
+                    <h2>Bí kíp 60 giây: Đọc chuẩn đuôi -s/-es và -ed</h2>
+                    <p className="help-copy">
+                      Lỗi rớt hoặc đọc sai âm cuối là chỗ người Việt dễ mất điểm
+                      Speaking VSTEP nhất — chạm từng từ mẫu để nghe chuẩn ngay.
+                    </p>
+                  </div>
+                  <div
+                    className="ipa-ending-switch"
+                    role="group"
+                    aria-label="Chọn quy tắc âm cuối"
+                  >
+                    {VSTEP_ENDING_RULES.map((group) => (
+                      <button
+                        key={group.id}
+                        type="button"
+                        className={`ipa-mini-pill ${endingTab === group.id ? "active" : ""}`}
+                        aria-pressed={endingTab === group.id}
+                        onClick={() => setEndingTab(group.id)}
+                      >
+                        {group.id === "s-es" ? "Đuôi -s / -es" : "Đuôi -ed"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="ipa-vi-bridge">
+                  <Lightbulb size={16} aria-hidden="true" />
+                  <p>
+                    <strong>Mẹo sờ cổ 3 giây:</strong>{" "}
+                    {activeEnding.memoryTrick}
+                  </p>
+                </div>
+
+                <div className="ipa-ending-grid">
+                  {activeEnding.rules.map((rule) => (
+                    <div key={rule.sound} className="ipa-ending-rule">
+                      <div className="ipa-ending-rule-top">
+                        <span className="ipa-ending-sound" lang="en">
+                          {rule.sound}
+                        </span>
+                        <span className="ipa-ending-tactile">
+                          {rule.tactile}
+                        </span>
+                      </div>
+                      <p className="ipa-ending-when">{rule.when}</p>
+                      <div className="ipa-ending-examples">
+                        {rule.examples.map((ex) => (
+                          <button
+                            key={ex.word}
+                            type="button"
+                            className={`ipa-ending-word ${activeSpokenWord === ex.word ? "is-speaking" : ""}`}
+                            onClick={() => speakText(ex.word, speed)}
+                          >
+                            <Volume2 size={12} aria-hidden="true" />
+                            <strong lang="en">{ex.word}</strong>
+                            <span lang="en">{ex.ipa}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            );
+          })()}
         </div>
       )}
 
@@ -2808,11 +3019,31 @@ export function IpaStudio() {
                         type="button"
                         className="ipa-phoneme-jump is-tricky"
                         title={`Xem khẩu hình âm /${item.symbol}/ (${item.anchor.word})`}
-                        onClick={() => jumpToPhonemeFromOtherTab(item.id)}
+                        onClick={() => jumpToPhonemeFromOtherTab(item.id, true)}
                       >
                         /{item.symbol}/ · {item.anchor.word}
                       </button>
                     ))}
+                    <button
+                      type="button"
+                      className="ipa-sentence-sprint-btn"
+                      onClick={() => {
+                        const targetIds = sentenceTrickyPhonemes
+                          .slice(0, 3)
+                          .map((item) => item.id);
+                        setReturnToTranscribe(true);
+                        setTab("chart");
+                        startDailyWarmup(false, targetIds);
+                      }}
+                    >
+                      <Sparkles size={13} aria-hidden="true" />
+                      Luyện nhanh {Math.min(
+                        3,
+                        sentenceTrickyPhonemes.length,
+                      )}{" "}
+                      âm khó trong câu này
+                      <ArrowRight size={13} aria-hidden="true" />
+                    </button>
                   </div>
                 </div>
               )}
@@ -2874,7 +3105,9 @@ export function IpaStudio() {
                                 item.trickyForVi ? "is-tricky" : ""
                               }`}
                               title={`Xem khẩu hình âm /${item.symbol}/ (${item.anchor.word})`}
-                              onClick={() => jumpToPhonemeFromOtherTab(item.id)}
+                              onClick={() =>
+                                jumpToPhonemeFromOtherTab(item.id, true)
+                              }
                             >
                               {item.symbol}
                             </button>

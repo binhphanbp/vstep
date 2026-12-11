@@ -1248,6 +1248,114 @@ export function allCoachIdsValid(): boolean {
   return IPA_PHONEMES.every((item) => Boolean(PHONEME_COACH[item.id]));
 }
 
+export type EndingRuleGroup = {
+  id: "s-es" | "ed";
+  title: string;
+  memoryTrick: string;
+  rules: readonly {
+    sound: string;
+    soundId: string;
+    when: string;
+    tactile: string;
+    examples: readonly { word: string; ipa: string; meaning: string }[];
+  }[];
+};
+
+/**
+ * High-impact 60-second cheat sheet for the #1 VSTEP Speaking pronunciation
+ * pitfall among Vietnamese learners: final `-s/-es` and `-ed` endings.
+ */
+export const VSTEP_ENDING_RULES: readonly EndingRuleGroup[] = [
+  {
+    id: "s-es",
+    title: "Đuôi -s / -es (3 cách đọc chuẩn)",
+    memoryTrick:
+      "Đặt tay lên cổ ở âm cuối từ gốc: cổ KHÔNG rung → đọc /s/; cổ RUNG → đọc /z/; âm xì/chu môi → thêm vần /ɪz/.",
+    rules: [
+      {
+        sound: "/s/",
+        soundId: "s",
+        when: "Sau âm vô thanh /p, t, k, f, θ/",
+        tactile: "Cổ đứng yên · gió mảnh",
+        examples: [
+          { word: "books", ipa: "/bʊks/", meaning: "những quyển sách" },
+          { word: "stops", ipa: "/stɒps/", meaning: "dừng lại" },
+          { word: "months", ipa: "/mʌnθs/", meaning: "những tháng" },
+          { word: "laughs", ipa: "/lɑːfs/", meaning: "cười" },
+        ],
+      },
+      {
+        sound: "/ɪz/",
+        soundId: "z",
+        when: "Sau âm xì/chu môi /s, z, ʃ, ʒ, tʃ, dʒ/",
+        tactile: "Thêm 1 âm tiết nhẹ “iz”",
+        examples: [
+          { word: "watches", ipa: "/ˈwɒtʃɪz/", meaning: "xem" },
+          { word: "buses", ipa: "/ˈbʌsɪz/", meaning: "những xe buýt" },
+          { word: "changes", ipa: "/ˈtʃeɪndʒɪz/", meaning: "thay đổi" },
+          { word: "dishes", ipa: "/ˈdɪʃɪz/", meaning: "chén đĩa" },
+        ],
+      },
+      {
+        sound: "/z/",
+        soundId: "z",
+        when: "Sau các âm hữu thanh & nguyên âm còn lại",
+        tactile: "Cổ rung nhẹ tiếng ong",
+        examples: [
+          { word: "plays", ipa: "/pleɪz/", meaning: "chơi" },
+          { word: "gives", ipa: "/ɡɪvz/", meaning: "đưa, cho" },
+          { word: "friends", ipa: "/frendz/", meaning: "bạn bè" },
+          { word: "bags", ipa: "/bæɡz/", meaning: "túi xách" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "ed",
+    title: "Đuôi quá khứ -ed (3 cách đọc chuẩn)",
+    memoryTrick:
+      "Nhớ quy tắc sờ cổ giống hệt -s/-es: chỉ đọc thêm vần /ɪd/ sau /t, d/; còn lại không rung → /t/, có rung → /d/.",
+    rules: [
+      {
+        sound: "/ɪd/",
+        soundId: "d",
+        when: "Sau /t/ hoặc /d/",
+        tactile: "Thêm 1 âm tiết “id” rõ ràng",
+        examples: [
+          { word: "wanted", ipa: "/ˈwɒntɪd/", meaning: "đã muốn" },
+          { word: "decided", ipa: "/dɪˈsaɪdɪd/", meaning: "đã quyết định" },
+          { word: "needed", ipa: "/ˈniːdɪd/", meaning: "đã cần" },
+          { word: "visited", ipa: "/ˈvɪzɪtɪd/", meaning: "đã ghé thăm" },
+        ],
+      },
+      {
+        sound: "/t/",
+        soundId: "t",
+        when: "Sau âm vô thanh /p, k, f, s, ʃ, tʃ/",
+        tactile: "Cổ đứng yên · bật /t/ gọn",
+        examples: [
+          { word: "worked", ipa: "/wɜːkt/", meaning: "đã làm việc" },
+          { word: "watched", ipa: "/wɒtʃt/", meaning: "đã xem" },
+          { word: "helped", ipa: "/helpt/", meaning: "đã giúp đỡ" },
+          { word: "cooked", ipa: "/kʊkt/", meaning: "đã nấu ăn" },
+        ],
+      },
+      {
+        sound: "/d/",
+        soundId: "d",
+        when: "Sau các âm hữu thanh & nguyên âm còn lại",
+        tactile: "Cổ rung · chạm lưỡi /d/ êm",
+        examples: [
+          { word: "played", ipa: "/pleɪd/", meaning: "đã chơi" },
+          { word: "lived", ipa: "/lɪvd/", meaning: "đã sống" },
+          { word: "learned", ipa: "/lɜːnd/", meaning: "đã học" },
+          { word: "enjoyed", ipa: "/ɪnˈdʒɔɪd/", meaning: "đã tận hưởng" },
+        ],
+      },
+    ],
+  },
+];
+
 /**
  * Warm, zero-pressure encouragement shown on the IPA roadmap as learners
  * build confidence sound by sound.

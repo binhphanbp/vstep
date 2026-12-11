@@ -6814,12 +6814,8 @@ body *::-webkit-scrollbar-thumb:active {
   background: #ffe094;
 }
 
-/* Sticky right-side articulation studio */
+/* Right-side articulation studio — flows cleanly on the main page scrollbar (no nested double scrollbar) */
 .ipa-detail-col {
-  position: sticky;
-  top: 16px;
-  max-height: calc(100vh - 32px);
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -8476,6 +8472,213 @@ body *::-webkit-scrollbar-thumb:active {
   flex-shrink: 0;
 }
 
+/* 3-step guided warmup checklist, Tab 3 return bridge, Tab 2 eye-ear sync & -s/-ed mastery kit */
+.ipa-warmup-checklist {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #eed2e0;
+}
+.ipa-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #fdf4f8;
+  border: 1px solid #ead4e0;
+  color: #5e4b56;
+  font-size: 12px;
+  font-weight: 500;
+}
+.ipa-step-pill > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #f2dce8;
+  color: #7d254e;
+  font-size: 11px;
+  font-weight: 700;
+}
+.ipa-step-pill.is-done {
+  background: #eef9f2;
+  border-color: #aedcc0;
+  color: #1a5834;
+  font-weight: 600;
+}
+.ipa-step-all-done {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1c5c38;
+  margin-left: auto;
+}
+.ipa-return-transcribe {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid #e2b8cc;
+  background: #fff4f9;
+  color: #841f4d;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.ipa-return-transcribe:hover {
+  background: #fae2ee;
+  border-color: #c24178;
+}
+.ipa-pair-word.is-speaking {
+  border-color: #b73b71;
+  background: #fff0f7;
+  box-shadow: 0 0 0 2px rgba(183, 59, 113, 0.16);
+}
+.ipa-endings-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ipa-endings-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+.ipa-endings-head h2 {
+  font-size: 16.5px;
+  color: #362730;
+  margin: 0;
+}
+.ipa-ending-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ipa-ending-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.ipa-ending-rule {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 14px;
+  border-radius: 13px;
+  background: #fffafd;
+  border: 1px solid #ebd7e2;
+}
+.ipa-ending-rule-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ipa-ending-sound {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #a83265;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.ipa-ending-tactile {
+  font-size: 12px;
+  font-weight: 600;
+  color: #7c244c;
+}
+.ipa-ending-when {
+  font-size: 12.5px;
+  color: #554650;
+  line-height: 1.45;
+  margin: 0;
+}
+.ipa-ending-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+.ipa-ending-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 9px;
+  border-radius: 9px;
+  border: 1px solid #e6d1dc;
+  background: #ffffff;
+  color: #3a2c35;
+  font-size: 12.5px;
+  transition:
+    background-color var(--dur-fast) var(--ease-soft),
+    border-color var(--dur-fast) var(--ease-soft);
+}
+.ipa-ending-word span {
+  font-size: 11.5px;
+  color: #7d3657;
+}
+.ipa-ending-word svg {
+  color: #a63567;
+  flex-shrink: 0;
+}
+.ipa-ending-word:hover,
+.ipa-ending-word.is-speaking {
+  border-color: #c24178;
+  background: #fff1f7;
+}
+.ipa-sentence-sprint-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid #b73b71;
+  background: #a83265;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+}
+.ipa-sentence-sprint-btn:hover {
+  background: #8f2654;
+}
+.vocab-toolbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.vocab-ipa-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #e7cedb;
+  background: #fff7fb;
+  color: #841f4d;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.vocab-ipa-link:hover {
+  background: #fae2ee;
+  border-color: #c24178;
+}
+
 @media (max-width: 1179px) {
   .ipa-grid-consonants {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -8489,13 +8692,9 @@ body *::-webkit-scrollbar-thumb:active {
     display: inline-flex;
   }
   .ipa-studio-layout,
-  .ipa-pairs-grid {
+  .ipa-pairs-grid,
+  .ipa-ending-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .ipa-detail-col {
-    position: static;
-    max-height: none;
-    overflow: visible;
   }
 }
 @media (max-width: 639px) {

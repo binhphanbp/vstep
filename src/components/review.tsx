@@ -34,6 +34,7 @@ import {
   dayLabel,
 } from "@/lib/learning";
 import { vocabulary } from "@/lib/content";
+import { parseIpaSymbols } from "@/lib/ipa";
 import { useStudy } from "./study-provider";
 import { QuestionCard } from "./practice";
 import { QuestionNotes } from "./note-box";
@@ -247,14 +248,30 @@ export function VocabularyPage() {
               <>
                 <div className="vocab-toolbar">
                   <span className="pill">{card.topic}</span>
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={`Nghe phát âm ${card.word}`}
-                    onClick={() => speak(card.word)}
-                  >
-                    <Volume2 size={20} />
-                  </button>
+                  <div className="vocab-toolbar-actions">
+                    {(() => {
+                      const syms = card.ipa ? parseIpaSymbols(card.ipa) : [];
+                      const focus =
+                        syms.find((p) => p.trickyForVi) ?? syms[0] ?? null;
+                      return focus ? (
+                        <Link
+                          href={`/ipa?sound=${focus.id}`}
+                          className="vocab-ipa-link"
+                          prefetch={false}
+                        >
+                          Khẩu hình /{focus.symbol}/
+                        </Link>
+                      ) : null;
+                    })()}
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={`Nghe phát âm ${card.word}`}
+                      onClick={() => speak(card.word)}
+                    >
+                      <Volume2 size={20} />
+                    </button>
+                  </div>
                 </div>
                 <button
                   type="button"

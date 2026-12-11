@@ -1048,6 +1048,25 @@ export function PracticeSession({ lesson }: { lesson: Lesson }) {
                   <div className="passage" lang="en">
                     {lesson.sample}
                   </div>
+                  {lesson.skill === "speaking" && (
+                    <Link
+                      href={`/ipa?tab=transcribe&sentence=${encodeURIComponent(
+                        lesson.sample
+                          .replace(/\s+/g, " ")
+                          .trim()
+                          .split(/(?<=[.!?])\s+/)
+                          .slice(0, 2)
+                          .join(" ")
+                          .slice(0, 200),
+                      )}`}
+                      className="text-link"
+                      prefetch={false}
+                      style={{ marginTop: 10, display: "inline-flex" }}
+                    >
+                      Luyện phát âm &amp; xem IPA câu mẫu ở Bảng IPA
+                      <ArrowRight size={14} />
+                    </Link>
+                  )}
                   <p className="help-copy">
                     {lesson.skill === "speaking"
                       ? "Câu trả lời mẫu tự biên soạn, viết theo lối nói chứ không phải văn viết. Đây là một cách trả lời để đối chiếu, không phải đáp án duy nhất hay bài được giám khảo chứng nhận."
