@@ -1,4 +1,11 @@
-import { IPA_PHONEMES, TRICKY_VI_PHONEMES, type IpaPhoneme } from "./ipa";
+import {
+  IPA_PHONEMES,
+  TRICKY_VI_PHONEMES,
+  type IpaPhoneme,
+  type MinimalPairGroup,
+  type MinimalPairItem,
+  type ResolvedPronunciationToken,
+} from "./ipa";
 
 export type HandCheckKind = "mirror" | "palm" | "throat" | "nose";
 
@@ -720,7 +727,7 @@ export const PHONEME_COACH: Record<string, PhonemeCoach> = {
       vi: "Cô ấy mua cá tươi ở cửa hàng góc phố.",
       focusWords: ["She", "fresh", "fish", "shop"],
     },
-    confusionTraps: ["sal", "sell", "cell", "see", "sea", "saw", "shell"],
+    confusionTraps: ["sal", "sell", "cell", "see", "sea", "saw"],
     trapFix:
       "Môi đang hơi dẹt nên âm trôi sang /s/. Gùa chu môi tròn ra trước như lúc ra hiệu “suỵt!” nhé!",
   },
@@ -750,9 +757,9 @@ export const PHONEME_COACH: Record<string, PhonemeCoach> = {
       cue: "Mím 2 môi, đặt nhẹ ngón tay lên cánh mũi thấy mũi rung êm.",
     },
     miniSentence: {
-      text: "My warm mom makes time for me.",
+      text: "My warm mum makes time for me.",
       vi: "Mẹ ấm áp của mình luôn dành thời gian cho mình.",
-      focusWords: ["My", "warm", "mom", "makes", "time", "me"],
+      focusWords: ["My", "warm", "mum", "makes", "time", "me"],
     },
     confusionTraps: ["men", "pan", "fan", "van", "nan"],
     trapFix: "Gùa khép kín 2 môi và để hơi ngân nhẹ qua mũi nhé!",
@@ -816,9 +823,9 @@ export const PHONEME_COACH: Record<string, PhonemeCoach> = {
       cue: "Mở nhẹ miệng thấy đầu lưỡi chạm ngay sau răng cửa trên, hơi đi vòng 2 bên lưỡi.",
     },
     miniSentence: {
-      text: "I really love little calm lakes.",
-      vi: "Mình thật sự yêu những hồ nước nhỏ yên bình.",
-      focusWords: ["love", "little", "lakes"],
+      text: "I really love little clear lakes.",
+      vi: "Mình thật sự yêu những hồ nước nhỏ trong xanh.",
+      focusWords: ["really", "love", "little", "clear", "lakes"],
     },
     confusionTraps: ["rough", "dove", "glove", "rub", "of"],
     trapFix:
@@ -837,7 +844,7 @@ export const PHONEME_COACH: Record<string, PhonemeCoach> = {
       vi: "Mình đọc những câu chuyện rất hay trong căn phòng đỏ.",
       focusWords: ["read", "really", "great", "red", "room"],
     },
-    confusionTraps: ["led", "bed", "wed", "head", "bread", "said"],
+    confusionTraps: ["led", "bed", "wed", "head", "said"],
     trapFix:
       "Đầu lưỡi đang chạm răng thành /l/ hoặc thiếu chu môi. Gùa chu nhẹ môi và cuộn đầu lưỡi lơ lửng không chạm lợi nhé!",
     homophones: ["red", "read"],
@@ -1239,4 +1246,211 @@ export function evaluateSpokenAttempt(
 
 export function allCoachIdsValid(): boolean {
   return IPA_PHONEMES.every((item) => Boolean(PHONEME_COACH[item.id]));
+}
+
+/**
+ * Warm, zero-pressure encouragement shown on the IPA roadmap as learners
+ * build confidence sound by sound.
+ */
+export function confidenceMessageForMastered(masteredCount: number): string {
+  if (masteredCount <= 0) {
+    return "Chỉ cần thử 1 âm đầu tiên là đã bắt đầu rồi — chưa cần hoàn hảo ngay đâu!";
+  }
+  if (masteredCount < 4) {
+    return `Khởi đầu rất êm (${masteredCount}/44 âm)! Miệng đang dần quen khẩu hình mới rồi đó.`;
+  }
+  if (masteredCount < 16) {
+    return `Tuyệt vời (${masteredCount}/44 âm)! Gùa đang nắm gọn nhóm âm giúp giọng nói tiếng Anh rõ nét hơn hẳn.`;
+  }
+  if (masteredCount < 44) {
+    return `Tự tin lên rõ rệt rồi (${masteredCount}/44 âm)! Gùa thử ghép câu Speaking ở Tab 3 để nói tự nhiên luôn nhé.`;
+  }
+  return "Trọn vẹn 44/44 âm IPA! Gùa đã có nền phát âm cực vững cho phòng thi Speaking VSTEP rồi!";
+}
+
+/**
+ * Evaluates a live spoken attempt on Tab 2 ("Cặp âm dễ nhầm") to tell the
+ * learner whether Mây clearly heard the target word or heard its opposite twin.
+ */
+export function evaluateMinimalPairSpeech(
+  group: MinimalPairGroup,
+  pair: MinimalPairItem,
+  targetSide: "a" | "b",
+  alternatives: readonly string[],
+): VoiceCheckOutcome {
+  const targetItem = targetSide === "a" ? pair.a : pair.b;
+  const twinItem = targetSide === "a" ? pair.b : pair.a;
+  const targetClean = normalizeSpeechToken(targetItem.word);
+  const twinClean = normalizeSpeechToken(twinItem.word);
+  const cleanedAlts = alternatives
+    .map((item) => normalizeSpeechToken(item))
+    .filter(Boolean);
+  const heard = cleanedAlts[0] ?? "";
+
+  if (!heard) {
+    return {
+      status: "retry",
+      heard: "",
+      headline: "Mây chưa nghe rõ tiếng — Gùa đọc lại gần micro hơn chút nhé!",
+      guidance: group.difference,
+    };
+  }
+
+  const targetAccepted = new Set<string>([
+    targetClean,
+    ...(ENGLISH_HOMOPHONES[targetClean] ?? []).map(normalizeSpeechToken),
+  ]);
+  for (const alt of cleanedAlts) {
+    const words = alt.split(" ");
+    if (
+      targetAccepted.has(alt) ||
+      (words.length <= 3 && words.some((w) => targetAccepted.has(w)))
+    ) {
+      return {
+        status: "matched",
+        heard: targetItem.word,
+        headline: `Chuẩn rồi! Mây nghe đúng “${targetItem.word}” (${targetItem.ipa}), không hề lẫn sang “${twinItem.word}”!`,
+        guidance: `Giữ đúng cảm giác miệng vừa rồi — thử đổi sang nói “${twinItem.word}” để cảm nhận rõ 2 khẩu hình khác nhau nhé!`,
+      };
+    }
+  }
+
+  const twinAccepted = new Set<string>([
+    twinClean,
+    ...(ENGLISH_HOMOPHONES[twinClean] ?? []).map(normalizeSpeechToken),
+  ]);
+  for (const alt of cleanedAlts) {
+    const words = alt.split(" ");
+    if (
+      twinAccepted.has(alt) ||
+      (words.length <= 3 && words.some((w) => twinAccepted.has(w)))
+    ) {
+      return {
+        status: "trap",
+        heard: twinItem.word,
+        headline: `Gần được rồi! Mây đang nghe hơi giống từ đối diện “${twinItem.word}” (${twinItem.ipa})`,
+        guidance: `${group.difference} Thử nghe lại cặp này một lần rồi nói lại “${targetItem.word}” nhé!`,
+      };
+    }
+  }
+
+  return {
+    status: "retry",
+    heard,
+    headline: `Mây nghe thành “${heard}” — thử chậm lại một nhịp rồi nói “${targetItem.word}” nhé!`,
+    guidance: group.difference,
+  };
+}
+
+export type SentenceSpeechReview = {
+  status: "matched" | "retry";
+  heard: string;
+  matchedIndices: number[];
+  missedTokens: ResolvedPronunciationToken[];
+  matchedCount: number;
+  totalCount: number;
+  headline: string;
+  guidance: string;
+};
+
+/**
+ * Evaluates a live spoken reading of any custom VSTEP sentence on Tab 3,
+ * highlighting every word Mây already heard clearly and singling out up to 3
+ * gentle focus words to slow down on.
+ */
+export function evaluateCustomSentenceSpeech(
+  tokens: readonly ResolvedPronunciationToken[],
+  alternatives: readonly string[],
+): SentenceSpeechReview {
+  const cleanedAlts = alternatives
+    .map((item) => normalizeSpeechToken(item))
+    .filter(Boolean);
+  const heard = cleanedAlts[0] ?? "";
+  const spokenTokens = tokens.filter((t) => /[A-Za-z]/.test(t.clean));
+
+  if (!heard || spokenTokens.length === 0) {
+    return {
+      status: "retry",
+      heard: "",
+      matchedIndices: [],
+      missedTokens: spokenTokens.slice(0, 3),
+      matchedCount: 0,
+      totalCount: spokenTokens.length,
+      headline:
+        "Mây chưa nghe rõ tiếng — Gùa bấm nút và đọc thong thả từng cụm 3–4 từ nhé!",
+      guidance:
+        "Không cần đọc nhanh: chỉ cần rõ từng âm hồng nổi bật là bài nói đã nghe rất tự tin rồi.",
+    };
+  }
+
+  let bestMatched: number[] = [];
+  let bestAlt = heard;
+  for (const alt of cleanedAlts) {
+    const altWords = new Set(
+      alt
+        .split(" ")
+        .filter(Boolean)
+        .flatMap((w) => [w, stripApostrophe(w)]),
+    );
+    const matchedIdx: number[] = [];
+    tokens.forEach((tok, idx) => {
+      if (!/[A-Za-z]/.test(tok.clean)) return;
+      const norm = normalizeSpeechToken(tok.clean);
+      const candidates = [
+        norm,
+        stripApostrophe(norm),
+        ...(ENGLISH_HOMOPHONES[norm] ?? []).map(normalizeSpeechToken),
+      ];
+      if (candidates.some((c) => c && altWords.has(c))) {
+        matchedIdx.push(idx);
+      }
+    });
+    if (matchedIdx.length > bestMatched.length) {
+      bestMatched = matchedIdx;
+      bestAlt = alt;
+    }
+  }
+
+  const matchedSet = new Set(bestMatched);
+  const missedTokens = tokens.filter(
+    (tok, idx) => /[A-Za-z]/.test(tok.clean) && !matchedSet.has(idx),
+  );
+  // Prioritize tricky Vietnamese phonemes when picking up to 3 gentle focus words
+  const prioritizedMissed = [...missedTokens]
+    .sort(
+      (a, b) =>
+        Number(b.phonemes.some((p) => p.trickyForVi)) -
+        Number(a.phonemes.some((p) => p.trickyForVi)),
+    )
+    .slice(0, 3);
+
+  const ratio =
+    spokenTokens.length > 0 ? bestMatched.length / spokenTokens.length : 0;
+  if (ratio >= 0.72) {
+    return {
+      status: "matched",
+      heard: bestAlt,
+      matchedIndices: bestMatched,
+      missedTokens: prioritizedMissed,
+      matchedCount: bestMatched.length,
+      totalCount: spokenTokens.length,
+      headline: `Rất tự tin rồi Gùa ơi! Mây nghe rõ ${bestMatched.length}/${spokenTokens.length} từ!`,
+      guidance:
+        prioritizedMissed.length > 0
+          ? `Chỉ cần chạm nhẹ lại ${prioritizedMissed.length} từ bên dưới nữa là câu nói sẽ mượt 100% luôn.`
+          : "Cả câu rõ ràng và tự nhiên lắm — Gùa có thể áp dụng thẳng nhịp này vào bài Speaking VSTEP!",
+    };
+  }
+
+  return {
+    status: "retry",
+    heard: bestAlt,
+    matchedIndices: bestMatched,
+    missedTokens: prioritizedMissed,
+    matchedCount: bestMatched.length,
+    totalCount: spokenTokens.length,
+    headline: `Khởi đầu tốt lắm! Mây đã nghe rõ ${bestMatched.length}/${spokenTokens.length} từ.`,
+    guidance:
+      "Đừng đọc vội cả câu dài — bấm nghe chậm 0.75x rồi luyện riêng từng từ gợi ý bên dưới, lần sau sẽ sáng giọng hơn hẳn nhé!",
+  };
 }

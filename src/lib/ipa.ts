@@ -2840,7 +2840,8 @@ const IPA_TOKEN_TABLE: readonly (readonly [string, string])[] = [
   ["ɑ", "a-long"],
   ["ɔ", "o-long"],
   ["ɜ", "er-long"],
-  ["i", "i-long"],
+  // Unstressed word-final /i/ (happy, coffee, usually, opportunity) is short, never long /iː/.
+  ["i", "i-short"],
   ["u", "u-short"],
   ["a", "a-long"],
   ["o", "o-short"],
@@ -3572,6 +3573,34 @@ export const COMMON_WORD_IPA: Record<string, CommonWordEntry> = {
   visit: ["/ˈvɪzɪt/", "v. · n.", "thăm, ghé thăm"],
   play: ["/pleɪ/", "v. · n.", "chơi; vở kịch"],
   sheep: ["/ʃiːp/", "n.", "con cừu"],
+  give: ["/ɡɪv/", "v.", "đưa, cho, mang lại"],
+  real: ["/rɪəl/", "adj.", "thật, thực tế"],
+  enjoy: ["/ɪnˈdʒɔɪ/", "v.", "thích thú, tận hưởng"],
+  job: ["/dʒɒb/", "n.", "công việc, nghề nghiệp"],
+  part: ["/pɑːt/", "n.", "phần, bộ phận"],
+  time: ["/taɪm/", "n.", "thời gian, lần"],
+  "part-time": ["/ˌpɑːt ˈtaɪm/", "adj. · adv.", "bán thời gian"],
+  "full-time": ["/ˌfʊl ˈtaɪm/", "adj. · adv.", "toàn thời gian"],
+  chance: ["/tʃɑːns/", "n.", "cơ hội"],
+  local: ["/ˈləʊkl/", "adj.", "địa phương"],
+  food: ["/fuːd/", "n.", "đồ ăn, thực phẩm"],
+  practice: ["/ˈpræktɪs/", "n. · v.", "sự luyện tập; luyện tập"],
+  practise: ["/ˈpræktɪs/", "v.", "luyện tập, thực hành"],
+  pronunciation: ["/prəˌnʌnsiˈeɪʃn/", "n.", "cách phát âm"],
+  allow: ["/əˈlaʊ/", "v.", "cho phép"],
+  share: ["/ʃeə/", "v.", "chia sẻ"],
+  home: ["/həʊm/", "n. · adv.", "nhà; ở nhà"],
+  young: ["/jʌŋ/", "adj.", "trẻ, trẻ tuổi"],
+  another: ["/əˈnʌðə/", "det. · pron.", "một ... khác"],
+  city: ["/ˈsɪti/", "n.", "thành phố"],
+  student: ["/ˈstjuːdnt/", "n.", "học sinh, sinh viên"],
+  tool: ["/tuːl/", "n.", "công cụ"],
+  today: ["/təˈdeɪ/", "adv. · n.", "hôm nay"],
+  yesterday: ["/ˈjestədeɪ/", "adv. · n.", "hôm qua"],
+  tomorrow: ["/təˈmɒrəʊ/", "adv. · n.", "ngày mai"],
+  note: ["/nəʊt/", "n. · v.", "ghi chú; lưu ý"],
+  game: ["/ɡeɪm/", "n.", "trò chơi"],
+  bus: ["/bʌs/", "n.", "xe buýt"],
 };
 
 const SIBILANT_IDS = new Set(["s", "z", "sh", "zh", "tsh", "dzh"]);
@@ -3612,14 +3641,18 @@ export function normalizeRpIpa(rawIpa: string): string {
     .replaceAll("iə", "ɪə")
     .replaceAll("ɛə", "eə")
     .replaceAll("ɛ", "e")
-    .replaceAll("g", "ɡ");
+    .replaceAll("g", "ɡ")
+    // Convert StarDict American post-vocalic rhotic sequences to British RP
+    .replace(/ɑr(?=[pbtdkɡfvθðszʃʒmnŋhlwjˈˌ]|$)/g, "ɑː")
+    .replace(/ɔr(?=[pbtdkɡfvθðszʃʒmnŋhlwjˈˌ]|$)/g, "ɔː")
+    .replace(/ɜr(?=[pbtdkɡfvθðszʃʒmnŋhlwjˈˌ]|$)/g, "ɜː");
 
   // Fix StarDict stress placed right before the vowel instead of the syllable onset:
   // 1) Word-initial cluster: `frˈeʃ` -> `ˈfreʃ`, `kˈɒfi` -> `ˈkɒfi`
   core = core.replace(/^([^aeiouæɑɒɔəɜɪʊʌˈˌ]+)([ˈˌ])/, "$2$1");
-  // 2) Intervocalic single onset consonant: `əbˈaʊt` -> `əˈbaʊt`, `rɪlˈæks` -> `rɪˈlæks`
+  // 2) Intervocalic affricate or single onset consonant: `endʒˈɔɪ` -> `enˈdʒɔɪ`, `rɪlˈæks` -> `rɪˈlæks`
   core = core.replace(
-    /([aeiouæɑɒɔəɜɪʊʌː])([pbtdkɡfvθðszʃʒmnŋhlrwj])([ˈˌ])(?=[aeiouæɑɒɔəɜɪʊʌ])/g,
+    /([aeiouæɑɒɔəɜɪʊʌːmnŋlr])(tʃ|dʒ|[pbtdkɡfvθðszʃʒmnŋhlrwj])([ˈˌ])(?=[aeiouæɑɒɔəɜɪʊʌ])/g,
     "$1$3$2",
   );
 
@@ -3656,10 +3689,9 @@ export function inflectWordIpa(
   const last = parsed.at(-1);
   if (!last) return { ipa: baseIpa };
 
-  // Plural / 3rd-person singular `-s` / `-es`
+  // Plural / 3rd-person singular `-s` / `-es` (including bases ending in `-s` like `bus -> buses`)
   if (
     s.endsWith("s") &&
-    !b.endsWith("s") &&
     (s === `${b}s` ||
       s === `${b}es` ||
       (b.endsWith("y") && s === `${b.slice(0, -1)}ies`))
@@ -3745,15 +3777,107 @@ function cleanConciseMeaning(rawMeaning: string): string {
   return `${compact.slice(0, 65).replace(/[,;\s]+$/, "")}…`;
 }
 
+const SPOKEN_NUMBER_IPA: Record<number, readonly [string, string]> = {
+  0: ["ˈzɪərəʊ", "số 0"],
+  1: ["wʌn", "số 1"],
+  2: ["tuː", "số 2"],
+  3: ["θriː", "số 3"],
+  4: ["fɔː", "số 4"],
+  5: ["faɪv", "số 5"],
+  6: ["sɪks", "số 6"],
+  7: ["ˈsevn", "số 7"],
+  8: ["eɪt", "số 8"],
+  9: ["naɪn", "số 9"],
+  10: ["ten", "số 10"],
+  11: ["ɪˈlevn", "số 11"],
+  12: ["twelv", "số 12"],
+  13: ["ˌθɜːˈtiːn", "số 13"],
+  14: ["ˌfɔːˈtiːn", "số 14"],
+  15: ["ˌfɪfˈtiːn", "số 15"],
+  16: ["ˌsɪksˈtiːn", "số 16"],
+  17: ["ˌsevnˈtiːn", "số 17"],
+  18: ["ˌeɪˈtiːn", "số 18"],
+  19: ["ˌnaɪnˈtiːn", "số 19"],
+  20: ["ˈtwenti", "số 20"],
+  30: ["ˈθɜːti", "số 30"],
+  40: ["ˈfɔːti", "số 40"],
+  50: ["ˈfɪfti", "số 50"],
+  60: ["ˈsɪksti", "số 60"],
+  70: ["ˈsevnti", "số 70"],
+  80: ["ˈeɪti", "số 80"],
+  90: ["ˈnaɪnti", "số 90"],
+  100: ["ˈhʌndrəd", "một trăm"],
+};
+
+function numberToRpIpa(n: number): string | null {
+  if (!Number.isInteger(n) || n < 0 || n > 100) return null;
+  if (SPOKEN_NUMBER_IPA[n]) return SPOKEN_NUMBER_IPA[n][0];
+  const tens = Math.floor(n / 10) * 10;
+  const ones = n % 10;
+  const tensIpa = SPOKEN_NUMBER_IPA[tens]?.[0];
+  const onesIpa = SPOKEN_NUMBER_IPA[ones]?.[0];
+  return tensIpa && onesIpa ? `${tensIpa} ${onesIpa}` : null;
+}
+
+function resolveNumericToken(raw: string): ResolvedPronunciationToken | null {
+  const clean = raw.replace(/^[^0-9:]+|[^0-9:]+$/g, "");
+  if (!clean) return null;
+  const timeMatch = clean.match(/^(\d{1,2}):(\d{2})$/);
+  if (timeMatch) {
+    const h = Number(timeMatch[1]);
+    const m = Number(timeMatch[2]);
+    if (h >= 0 && h <= 24 && m >= 0 && m <= 59) {
+      const hIpa = numberToRpIpa(h);
+      const mIpa =
+        m === 0
+          ? "əˈklɒk"
+          : m < 10
+            ? `əʊ ${numberToRpIpa(m) ?? ""}`.trim()
+            : numberToRpIpa(m);
+      if (hIpa && mIpa) {
+        const ipa = `/${hIpa} ${mIpa}/`;
+        return {
+          raw,
+          clean,
+          entry: null,
+          ipa,
+          meaning: `${h} giờ ${m === 0 ? "đúng" : `${m} phút`}`,
+          phonemes: parseIpaSymbols(ipa),
+        };
+      }
+    }
+  }
+  if (/^\d{1,3}$/.test(clean)) {
+    const n = Number(clean);
+    const numIpa = numberToRpIpa(n);
+    if (numIpa) {
+      const ipa = `/${numIpa}/`;
+      return {
+        raw,
+        clean,
+        entry: null,
+        ipa,
+        meaning: `số ${n}`,
+        phonemes: parseIpaSymbols(ipa),
+      };
+    }
+  }
+  return null;
+}
+
 /**
  * Resolves a single surface word from an English sentence to accurate British RP
  * IPA, Vietnamese meaning, optional `-s/-ed` ending rule hint, and clickable
- * phoneme sequence. Returns `null` for standalone punctuation tokens.
+ * phoneme sequence. Handles common numbers/times and hyphenated words, and
+ * returns `null` for standalone punctuation tokens.
  */
 export async function resolveWordPronunciation(
   raw: string,
   lookupFn: (query: string) => Promise<DictionaryEntry | null>,
 ): Promise<ResolvedPronunciationToken | null> {
+  const numeric = resolveNumericToken(raw);
+  if (numeric) return numeric;
+
   const clean = raw
     .replace(/[’‘`]/g, "'")
     .replace(/^[^A-Za-zÀ-ÿ]+|[^A-Za-zÀ-ÿ]+$/g, "");
@@ -3774,6 +3898,33 @@ export async function resolveWordPronunciation(
 
   const entry = await lookupFn(clean);
   if (!entry) {
+    // Try splitting hyphenated compounds like `well-known` or `self-study`
+    if (clean.includes("-")) {
+      const pieces = await Promise.all(
+        clean
+          .split("-")
+          .filter(Boolean)
+          .map((part) => resolveWordPronunciation(part, lookupFn)),
+      );
+      const valid = pieces.filter((item): item is ResolvedPronunciationToken =>
+        Boolean(item && item.ipa),
+      );
+      if (valid.length > 0) {
+        const joinedIpa = `/${valid.map((v) => stripSlashes(v.ipa)).join(" ")}/`;
+        return {
+          raw,
+          clean,
+          entry: null,
+          ipa: joinedIpa,
+          meaning: valid
+            .map((v) => v.meaning)
+            .filter(Boolean)
+            .slice(0, 2)
+            .join(" · "),
+          phonemes: parseIpaSymbols(joinedIpa),
+        };
+      }
+    }
     return {
       raw,
       clean,

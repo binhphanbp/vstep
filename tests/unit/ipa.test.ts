@@ -21,6 +21,9 @@ import {
   IPA_ROADMAP_STAGES,
   allCoachIdsValid,
   computeRoadmapProgress,
+  confidenceMessageForMastered,
+  evaluateCustomSentenceSpeech,
+  evaluateMinimalPairSpeech,
   evaluateSpokenAttempt,
   getPhonemeCoach,
   pickDailyWarmup,
@@ -134,6 +137,10 @@ describe("44-phoneme British IPA dataset and helpers", () => {
     const shMatches = vocabularyMatchingPhoneme("sh", vocabulary, 6);
     expect(shMatches.length).toBeGreaterThan(0);
     expect(shMatches.every((card) => card.ipa.includes("ʃ"))).toBe(true);
+    // Unstressed word-final /i/ (opportunity, responsibility) must NEVER match long /iː/
+    const iLongMatches = vocabularyMatchingPhoneme("i-long", vocabulary, 6);
+    expect(iLongMatches.length).toBeGreaterThan(0);
+    expect(iLongMatches.every((card) => card.ipa.includes("iː"))).toBe(true);
   });
 
   it("inflects -s/-es, -ed, -ing, and -er/-est IPA accurately using British RP rules", () => {
@@ -147,6 +154,10 @@ describe("44-phoneme British IPA dataset and helpers", () => {
     });
     expect(inflectWordIpa("watches", "watch", "/wɒtʃ/")).toEqual({
       ipa: "/wɒtʃɪz/",
+      endingHint: "Đuôi -s/-es đọc /ɪz/",
+    });
+    expect(inflectWordIpa("buses", "bus", "/bʌs/")).toEqual({
+      ipa: "/bʌsɪz/",
       endingHint: "Đuôi -s/-es đọc /ɪz/",
     });
     expect(inflectWordIpa("worked", "work", "/wɜːk/")).toEqual({
@@ -175,6 +186,8 @@ describe("44-phoneme British IPA dataset and helpers", () => {
     expect(normalizeRpIpa("/wˈɜːkt/")).toBe("/wɜːkt/");
     expect(normalizeRpIpa("/frˈɛndz/")).toBe("/frendz/");
     expect(normalizeRpIpa("/ˈlɪtl/")).toBe("/ˈlɪtl/");
+    expect(normalizeRpIpa("/ɛndʒˈɔɪ/")).toBe("/enˈdʒɔɪ/");
+    expect(normalizeRpIpa("/ˈpɑrtˈtaɪm/")).toBe("/ˈpɑːtˈtaɪm/");
     expect(normalizeRpIpa("/ˈniə/")).toBe("/nɪə/");
     expect(parseIpaSymbols("/ˈhiə/").map((p) => p.id)).toEqual(["h", "ia"]);
   });
@@ -195,6 +208,12 @@ describe("44-phoneme British IPA dataset and helpers", () => {
       ["went", "/went/"],
       ["thought", "/θɔːt/"],
       ["don't", "/dəʊnt/"],
+      ["real", "/rɪəl/"],
+      ["enjoy", "/ɪnˈdʒɔɪ/"],
+      ["job", "/dʒɒb/"],
+      ["part-time", "/ˌpɑːt ˈtaɪm/"],
+      ["7:30", "/ˈsevn ˈθɜːti/"],
+      ["2", "/tuː/"],
     ] as const) {
       const resolved = await resolveWordPronunciation(word, mockLookup);
       expect(resolved?.ipa, word).toBe(expectedIpa);
@@ -307,6 +326,54 @@ describe("44-phoneme British IPA dataset and helpers", () => {
     expect(evaluateSpokenAttempt(findIpaById("v")!, "five", ["5"]).status).toBe(
       "matched",
     );
+
+    // Confidence milestones & Tab 2 / Tab 3 live speech evaluators
+    expect(confidenceMessageForMastered(0)).toContain("1 âm đầu tiên");
+    expect(confidenceMessageForMastered(44)).toContain("44/44");
+
+    const sheepGroup = MINIMAL_PAIRS[0];
+    const sheepPair = sheepGroup.pairs[0];
+    expect(
+      evaluateMinimalPairSpeech(sheepGroup, sheepPair, "a", ["sheep"]).status,
+    ).toBe("matched");
+    expect(
+      evaluateMinimalPairSpeech(sheepGroup, sheepPair, "a", ["ship"]).status,
+    ).toBe("trap");
+
+    const sampleTokens = [
+      {
+        raw: "I",
+        clean: "I",
+        entry: null,
+        ipa: "/aɪ/",
+        meaning: "tôi",
+        phonemes: [],
+      },
+      {
+        raw: "think",
+        clean: "think",
+        entry: null,
+        ipa: "/θɪŋk/",
+        meaning: "nghĩ",
+        phonemes: [findIpaById("th-voiceless")!],
+      },
+      {
+        raw: "sheep",
+        clean: "sheep",
+        entry: null,
+        ipa: "/ʃiːp/",
+        meaning: "cừu",
+        phonemes: [findIpaById("sh")!, findIpaById("i-long")!],
+      },
+    ];
+    const sentGood = evaluateCustomSentenceSpeech(sampleTokens, [
+      "I think sheep",
+    ]);
+    expect(sentGood.status).toBe("matched");
+    expect(sentGood.matchedIndices).toEqual([0, 1, 2]);
+    const sentRetry = evaluateCustomSentenceSpeech(sampleTokens, ["I"]);
+    expect(sentRetry.status).toBe("retry");
+    expect(sentRetry.missedTokens.map((t) => t.clean)).toContain("think");
 
     const fSound = findIpaById("f")!;
     expect(

@@ -68,6 +68,12 @@ describe("contextual English–Vietnamese dictionary and word mining", () => {
     expect(resolveFromMaps("greenhouse gases", [core])?.word).toBe(
       "greenhouse gas",
     );
+    // Regression guards: -es/-ves must keep silent -e before rare stems (gif/not/gam/us)
+    expect(resolveFromMaps("gives", [core])?.word).toBe("give");
+    expect(resolveFromMaps("notes", [core])?.word).toBe("note");
+    expect(resolveFromMaps("games", [core])?.word).toBe("game");
+    expect(resolveFromMaps("buses", [core])?.word).toBe("bus");
+    expect(resolveFromMaps("uses", [core])?.word).toBe("use");
     expect(resolveFromMaps("Predators", [core])).toMatchObject({
       word: "predator",
       matchedForm: "Predators",

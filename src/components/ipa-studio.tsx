@@ -55,10 +55,14 @@ import {
 } from "@/lib/ipa";
 import {
   computeRoadmapProgress,
+  confidenceMessageForMastered,
+  evaluateCustomSentenceSpeech,
+  evaluateMinimalPairSpeech,
   evaluateSpokenAttempt,
   getPhonemeCoach,
   pickDailyWarmup,
   type HandCheckKind,
+  type SentenceSpeechReview,
   type VoiceCheckOutcome,
 } from "@/lib/ipa-coach";
 import { vocabulary, type Vocabulary } from "@/lib/content";
@@ -232,7 +236,7 @@ export function IpaStudio() {
     () => false,
   );
   const [voiceListeningMode, setVoiceListeningMode] = useState<
-    "word" | "sentence" | null
+    "word" | "sentence" | "pair-a" | "pair-b" | "custom-sentence" | null
   >(null);
   const [voiceTargetWord, setVoiceTargetWord] = useState<string>("");
   const [voiceOutcome, setVoiceOutcome] = useState<{
@@ -241,6 +245,20 @@ export function IpaStudio() {
   } | null>(null);
   const [voiceCheckError, setVoiceCheckError] = useState("");
   const recognitionRef = useRef<SpeechRecognitionInstanceLike | null>(null);
+
+  // Tab 2: minimal-pair speak-check state
+  const [pairSpeakIndex, setPairSpeakIndex] = useState(0);
+  const [pairVoiceOutcome, setPairVoiceOutcome] =
+    useState<VoiceCheckOutcome | null>(null);
+  const [pairVoiceError, setPairVoiceError] = useState("");
+
+  // Tab 3: live word-follow & custom-sentence speak-check state
+  const [readingTokenIndex, setReadingTokenIndex] = useState<number | null>(
+    null,
+  );
+  const [customSentenceReview, setCustomSentenceReview] =
+    useState<SentenceSpeechReview | null>(null);
+  const [customVoiceError, setCustomVoiceError] = useState("");
 
   // Ephemeral mic self-check state (in-memory blob only; never stored in IndexedDB)
   const [micRecording, setMicRecording] = useState(false);
@@ -640,6 +658,240 @@ export function IpaStudio() {
     }
   };
 
+  const startPairVoiceCheck = (side: "a" | "b") => {
+    const mode = side === "a" ? "pair-a" : "pair-b";
+    if (voiceListeningMode === mode) {
+      stopVoiceCheck();
+      return;
+    }
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) {
+      setPairVoiceError(
+        "Trình duyệt này chưa có nhận diện giọng nói tự động. Gùa bấm nghe cặp rồi đọc theo hoặc mở bằng Chrome/Edge nhé.",
+      );
+      return;
+    }
+    const activePair =
+      activePairGroup.pairs[pairSpeakIndex] ?? activePairGroup.pairs[0];
+    stopVoiceCheck();
+    stopAllSpeech();
+    if (micRecording) mediaRecorderRef.current?.stop();
+    setPairVoiceError("");
+    setPairVoiceOutcome(null);
+
+    try {
+      const rec = new Ctor();
+      rec.lang = "en-GB";
+      rec.interimResults = false;
+      rec.maxAlternatives = 5;
+      rec.continuous = false;
+      let gotResult = false;
+      rec.onresult = (event) => {
+        gotResult = true;
+        const alternatives: string[] = [];
+        for (let r = 0; r < event.results.length; r++) {
+          const res = event.results[r];
+          for (let a = 0; a < res.length; a++) {
+            const t = res[a]?.transcript?.trim();
+            if (t) alternatives.push(t);
+          }
+        }
+        setPairVoiceOutcome(
+          evaluateMinimalPairSpeech(
+            activePairGroup,
+            activePair,
+            side,
+            alternatives,
+          ),
+        );
+      };
+      rec.onerror = (event) => {
+        const code = event.error ?? "";
+        if (code === "not-allowed" || code === "service-not-allowed") {
+          setPairVoiceError(
+            "Chưa có quyền micro. Gùa bấm cho phép micro trên trình duyệt rồi thử lại nhé.",
+          );
+        } else if (code === "no-speech") {
+          setPairVoiceError(
+            "Chưa nghe thấy tiếng nào — Gùa đọc rõ từ vào micro nhé.",
+          );
+        } else if (code !== "aborted") {
+          setPairVoiceError(
+            "Mạng hoặc micro vừa bị gián đoạn. Gùa thử lại sau một nhịp nhé.",
+          );
+        }
+        setVoiceListeningMode(null);
+        recognitionRef.current = null;
+      };
+      rec.onend = () => {
+        setVoiceListeningMode(null);
+        recognitionRef.current = null;
+        if (!gotResult) {
+          setPairVoiceError((prev) =>
+            prev
+              ? prev
+              : "Chưa nhận được tiếng rõ — Gùa bấm lại và đọc rõ hơn chút nhé.",
+          );
+        }
+      };
+      recognitionRef.current = rec;
+      setVoiceListeningMode(mode);
+      rec.start();
+    } catch {
+      setVoiceListeningMode(null);
+      setPairVoiceError(
+        "Không khởi động được nhận diện giọng nói. Gùa thử lại nhé.",
+      );
+    }
+  };
+
+  const startCustomSentenceVoiceCheck = () => {
+    if (voiceListeningMode === "custom-sentence") {
+      stopVoiceCheck();
+      return;
+    }
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) {
+      setCustomVoiceError(
+        "Trình duyệt này chưa hỗ trợ nhận diện giọng nói tự động — Gùa bấm “Tự thu & nghe lại” ngay bên cạnh nhé.",
+      );
+      return;
+    }
+    stopVoiceCheck();
+    stopAllSpeech();
+    setReadingTokenIndex(null);
+    if (micRecording) mediaRecorderRef.current?.stop();
+    setCustomVoiceError("");
+    setCustomSentenceReview(null);
+
+    try {
+      const rec = new Ctor();
+      rec.lang = "en-GB";
+      rec.interimResults = false;
+      rec.maxAlternatives = 5;
+      rec.continuous = false;
+      let gotResult = false;
+      rec.onresult = (event) => {
+        gotResult = true;
+        const alternatives: string[] = [];
+        for (let r = 0; r < event.results.length; r++) {
+          const res = event.results[r];
+          for (let a = 0; a < res.length; a++) {
+            const t = res[a]?.transcript?.trim();
+            if (t) alternatives.push(t);
+          }
+        }
+        setCustomSentenceReview(
+          evaluateCustomSentenceSpeech(tokens, alternatives),
+        );
+      };
+      rec.onerror = (event) => {
+        const code = event.error ?? "";
+        if (code === "not-allowed" || code === "service-not-allowed") {
+          setCustomVoiceError(
+            "Chưa có quyền micro. Gùa bấm cho phép micro trên trình duyệt rồi thử lại nhé.",
+          );
+        } else if (code === "no-speech") {
+          setCustomVoiceError(
+            "Chưa nghe thấy tiếng nào — Gùa đọc chậm rãi cả câu vào micro nhé.",
+          );
+        } else if (code !== "aborted") {
+          setCustomVoiceError(
+            "Mạng hoặc micro vừa bị gián đoạn. Gùa thử lại hoặc bấm “Tự thu & nghe lại” nhé.",
+          );
+        }
+        setVoiceListeningMode(null);
+        recognitionRef.current = null;
+      };
+      rec.onend = () => {
+        setVoiceListeningMode(null);
+        recognitionRef.current = null;
+        if (!gotResult) {
+          setCustomVoiceError((prev) =>
+            prev
+              ? prev
+              : "Chưa nhận được tiếng rõ — Gùa bấm nút và đọc thong thả cả câu nhé.",
+          );
+        }
+      };
+      recognitionRef.current = rec;
+      setVoiceListeningMode("custom-sentence");
+      rec.start();
+    } catch {
+      setVoiceListeningMode(null);
+      setCustomVoiceError(
+        "Không khởi động được nhận diện giọng nói. Gùa thử dùng nút “Tự thu & nghe lại” nhé.",
+      );
+    }
+  };
+
+  const speakSentenceWithFollow = (inputText: string, customRate: number) => {
+    const trimmed = inputText.trim();
+    if (!trimmed) return;
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      speakText(trimmed, customRate);
+      return;
+    }
+    stopVoiceCheck();
+    stopAllSpeech();
+    setReadingTokenIndex(tokens.length > 0 ? 0 : null);
+    const { voice, missingEnglish } = pickEnglishVoice();
+    setVoiceWarning(
+      missingEnglish
+        ? "Thiết bị hiện chưa cài giọng tiếng Anh nên trình duyệt có thể đọc chưa chuẩn. Gùa vẫn xem được trọn vẹn phiên âm IPA và khẩu hình từng âm."
+        : "",
+    );
+
+    // Precompute approximate start offsets for each resolved token in the spoken sentence
+    const offsets: number[] = [];
+    let searchPos = 0;
+    const lowerText = trimmed.toLowerCase();
+    for (const tok of tokens) {
+      const needle = (tok.clean || tok.raw).toLowerCase();
+      const found = needle ? lowerText.indexOf(needle, searchPos) : -1;
+      if (found >= 0) {
+        offsets.push(found);
+        searchPos = found + needle.length;
+      } else {
+        offsets.push(searchPos);
+      }
+    }
+
+    const utterance = new SpeechSynthesisUtterance(trimmed);
+    utterance.lang = "en-GB";
+    try {
+      if (voice) utterance.voice = voice;
+    } catch {
+      // Ignore shimmed voice objects.
+    }
+    utterance.rate = customRate;
+    utterance.onboundary = (event) => {
+      if (event.name && event.name !== "word") return;
+      const charIdx = event.charIndex;
+      let activeIdx = 0;
+      for (let i = 0; i < offsets.length; i++) {
+        if (offsets[i] <= charIdx + 1) activeIdx = i;
+        else break;
+      }
+      setReadingTokenIndex(activeIdx);
+    };
+    utterance.onend = () => {
+      activeUtterances.delete(utterance);
+      setReadingTokenIndex(null);
+    };
+    utterance.onerror = () => {
+      activeUtterances.delete(utterance);
+      setReadingTokenIndex(null);
+    };
+    activeUtterances.add(utterance);
+    try {
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      activeUtterances.delete(utterance);
+      setReadingTokenIndex(null);
+    }
+  };
+
   const toggleMastered = useCallback((id: string) => {
     setMasteredIds((prev) => {
       const next = prev.includes(id)
@@ -871,6 +1123,9 @@ export function IpaStudio() {
   // Sentence IPA lookup using Mây's built-in 94k-word dictionary + RP inflection rules
   const runTranscribe = useCallback(async (inputText: string) => {
     const seq = ++lookupSeqRef.current;
+    setCustomSentenceReview(null);
+    setCustomVoiceError("");
+    setReadingTokenIndex(null);
     const rawWords = inputText.trim().split(/\s+/).filter(Boolean).slice(0, 40);
     if (!rawWords.length) {
       setTokens([]);
@@ -1136,6 +1391,11 @@ export function IpaStudio() {
               )}
             </div>
 
+            <p className="ipa-roadmap-encourage">
+              <Sparkles size={13} aria-hidden="true" />
+              <span>{confidenceMessageForMastered(masteredIds.length)}</span>
+            </p>
+
             {activeStage && (
               <div className="ipa-stage-active-bar">
                 <span>
@@ -1384,6 +1644,7 @@ export function IpaStudio() {
                   </span>
                   <div>
                     <h2>
+                      <span className="ipa-anchor-prefix">Từ mẫu:</span>{" "}
                       <span lang="en">{phoneme.anchor.word}</span>{" "}
                       <span className="ipa-anchor-ipa" lang="en">
                         {phoneme.anchor.ipa}
@@ -1685,12 +1946,18 @@ export function IpaStudio() {
                   )}
 
                   {micUrl ? (
-                    <audio
-                      className="ipa-mic-audio"
-                      controls
-                      src={micUrl}
-                      aria-label="Bản tự đọc thử của bạn"
-                    />
+                    <div className="ipa-mic-playback">
+                      <span className="ipa-mic-hint">
+                        Nghe lại giọng Gùa và đối chiếu với mẹo “
+                        {coach.handCheck.label}” ở trên nhé:
+                      </span>
+                      <audio
+                        className="ipa-mic-audio"
+                        controls
+                        src={micUrl}
+                        aria-label="Bản tự đọc thử của bạn"
+                      />
+                    </div>
                   ) : (
                     speechCheckSupported &&
                     !voiceOutcome && (
@@ -1919,8 +2186,12 @@ export function IpaStudio() {
                   className={`ipa-mini-pill ${activePairGroup.id === group.id ? "active" : ""}`}
                   aria-pressed={activePairGroup.id === group.id}
                   onClick={() => {
+                    stopVoiceCheck();
                     setSelectedPairId(group.id);
                     setQuiz(null);
+                    setPairSpeakIndex(0);
+                    setPairVoiceOutcome(null);
+                    setPairVoiceError("");
                   }}
                 >
                   {group.title}
@@ -1964,15 +2235,18 @@ export function IpaStudio() {
               </div>
 
               <div className="ipa-pair-rows">
-                {activePairGroup.pairs.map((pair) => (
+                {activePairGroup.pairs.map((pair, idx) => (
                   <div
                     key={`${pair.a.word}-${pair.b.word}`}
-                    className="ipa-pair-row"
+                    className={`ipa-pair-row ${pairSpeakIndex === idx ? "is-selected-pair" : ""}`}
                   >
                     <button
                       type="button"
                       className="ipa-pair-word"
-                      onClick={() => speakText(pair.a.word)}
+                      onClick={() => {
+                        setPairSpeakIndex(idx);
+                        speakText(pair.a.word);
+                      }}
                     >
                       <span className="ipa-pair-word-top">
                         <strong lang="en">{pair.a.word}</strong>
@@ -1988,7 +2262,10 @@ export function IpaStudio() {
                       type="button"
                       className="ipa-pair-vs"
                       aria-label={`Nghe liên tiếp ${pair.a.word} và ${pair.b.word}`}
-                      onClick={() => speakMinimalPair(pair.a.word, pair.b.word)}
+                      onClick={() => {
+                        setPairSpeakIndex(idx);
+                        speakMinimalPair(pair.a.word, pair.b.word);
+                      }}
                     >
                       <ArrowLeftRight size={14} />
                       <span>Nghe cặp</span>
@@ -1997,7 +2274,10 @@ export function IpaStudio() {
                     <button
                       type="button"
                       className="ipa-pair-word"
-                      onClick={() => speakText(pair.b.word)}
+                      onClick={() => {
+                        setPairSpeakIndex(idx);
+                        speakText(pair.b.word);
+                      }}
                     >
                       <span className="ipa-pair-word-top">
                         <strong lang="en">{pair.b.word}</strong>
@@ -2011,6 +2291,98 @@ export function IpaStudio() {
                   </div>
                 ))}
               </div>
+
+              {/* Speak-test the active minimal pair to verify production, not just listening */}
+              {(() => {
+                const speakPair =
+                  activePairGroup.pairs[pairSpeakIndex] ??
+                  activePairGroup.pairs[0];
+                return (
+                  <div className="ipa-pair-speak-box">
+                    <div className="ipa-pair-speak-head">
+                      <h3>
+                        Thử miệng: Nói phân biệt{" "}
+                        <span lang="en">
+                          “{speakPair.a.word}” / “{speakPair.b.word}”
+                        </span>
+                      </h3>
+                      <span>
+                        Chạm một hàng ở trên để đổi cặp từ muốn nói thử
+                      </span>
+                    </div>
+                    <div className="ipa-pair-speak-actions">
+                      {speechCheckSupported ? (
+                        <>
+                          <button
+                            type="button"
+                            className={`button primary small ${voiceListeningMode === "pair-a" ? "is-listening" : ""}`}
+                            onClick={() => startPairVoiceCheck("a")}
+                          >
+                            {voiceListeningMode === "pair-a" ? (
+                              <Square size={14} />
+                            ) : (
+                              <Mic size={14} />
+                            )}
+                            {voiceListeningMode === "pair-a"
+                              ? `Đang nghe “${speakPair.a.word}”…`
+                              : `Nói thử “${speakPair.a.word}”`}
+                          </button>
+                          <button
+                            type="button"
+                            className={`button secondary small ${voiceListeningMode === "pair-b" ? "is-listening" : ""}`}
+                            onClick={() => startPairVoiceCheck("b")}
+                          >
+                            {voiceListeningMode === "pair-b" ? (
+                              <Square size={14} />
+                            ) : (
+                              <Mic size={14} />
+                            )}
+                            {voiceListeningMode === "pair-b"
+                              ? `Đang nghe “${speakPair.b.word}”…`
+                              : `Nói thử “${speakPair.b.word}”`}
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          className={`button secondary small ${micRecording ? "is-recording" : ""}`}
+                          onClick={toggleMicCheck}
+                        >
+                          {micRecording ? (
+                            <Square size={14} />
+                          ) : (
+                            <Mic size={14} />
+                          )}
+                          {micRecording
+                            ? "Dừng ghi âm"
+                            : `Tự thu đọc cặp “${speakPair.a.word} / ${speakPair.b.word}”`}
+                        </button>
+                      )}
+                    </div>
+                    {pairVoiceError && (
+                      <p className="ipa-mic-error" role="alert">
+                        {pairVoiceError}
+                      </p>
+                    )}
+                    {pairVoiceOutcome && (
+                      <div
+                        className={`ipa-voice-feedback is-${pairVoiceOutcome.status}`}
+                        role="status"
+                      >
+                        {pairVoiceOutcome.status === "matched" ? (
+                          <CheckCircle2 size={17} aria-hidden="true" />
+                        ) : (
+                          <Lightbulb size={17} aria-hidden="true" />
+                        )}
+                        <div className="ipa-voice-feedback-body">
+                          <strong>{pairVoiceOutcome.headline}</strong>
+                          <p>{pairVoiceOutcome.guidance}</p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </section>
 
             {/* Interactive listening discrimination quiz */}
@@ -2145,13 +2517,30 @@ export function IpaStudio() {
                             ? `Chính xác! Đó là “${currentQuizTarget.word}” (${currentQuizTarget.ipa}).`
                             : `Chưa đúng lắm — từ vừa đọc là “${currentQuizTarget.word}” (${currentQuizTarget.ipa} · ${currentQuizTarget.meaning}).`}
                         </strong>
-                        <p>
-                          Bấm nghe so sánh cả hai từ liên tiếp để tai ghi nhớ rõ
-                          sự khác biệt nhé.
-                        </p>
+                        <p>{activePairGroup.difference}</p>
                       </div>
                     </div>
                   )}
+
+                  {quiz.picked !== null &&
+                    quiz.totalCount > 0 &&
+                    quiz.totalCount % 5 === 0 && (
+                      <div className="ipa-quiz-milestone" role="status">
+                        <Sparkles size={16} aria-hidden="true" />
+                        <div>
+                          <strong>
+                            {quiz.correctCount / quiz.totalCount >= 0.7
+                              ? `Hoàn thành lượt ${quiz.totalCount} câu · Tai Gùa phân biệt rất tinh (${quiz.correctCount}/${quiz.totalCount})!`
+                              : `Hoàn thành lượt ${quiz.totalCount} câu (${quiz.correctCount}/${quiz.totalCount}) — tai đang quen dần rồi đó!`}
+                          </strong>
+                          <p>
+                            {quiz.correctCount / quiz.totalCount >= 0.7
+                              ? "Thử nói phân biệt cặp này ở khung bên trái để cả tai lẫn miệng đều chắc luôn nhé."
+                              : "Nghe lẫn ở lượt đầu là chuyện cực bình thường — Gùa bấm nghe lại từng cặp rồi thử thêm 5 câu sẽ thấy khác hẳn!"}
+                          </p>
+                        </div>
+                      </div>
+                    )}
 
                   <div className="ipa-quiz-next">
                     {quiz.picked !== null && (
@@ -2174,7 +2563,11 @@ export function IpaStudio() {
                       className="button primary small"
                       onClick={() => startQuizQuestion(activePairGroup, quiz)}
                     >
-                      Câu tiếp theo
+                      {quiz.picked !== null &&
+                      quiz.totalCount > 0 &&
+                      quiz.totalCount % 5 === 0
+                        ? "Luyện thêm 5 câu nữa"
+                        : "Câu tiếp theo"}
                     </button>
                   </div>
                 </div>
@@ -2253,7 +2646,7 @@ export function IpaStudio() {
                   type="button"
                   className="button secondary small"
                   disabled={!sentence.trim()}
-                  onClick={() => speakText(sentence.trim(), 0.75)}
+                  onClick={() => speakSentenceWithFollow(sentence, 0.75)}
                 >
                   <Volume2 size={15} />
                   Đọc chậm 0.75x
@@ -2262,21 +2655,108 @@ export function IpaStudio() {
                   type="button"
                   className="button secondary small"
                   disabled={!sentence.trim()}
-                  onClick={() => speakText(sentence.trim(), 1)}
+                  onClick={() => speakSentenceWithFollow(sentence, 1)}
                 >
                   <Play size={14} />
                   Đọc tự nhiên 1x
                 </button>
+                {speechCheckSupported && tokens.length > 0 && (
+                  <button
+                    type="button"
+                    className={`button secondary small ${voiceListeningMode === "custom-sentence" ? "is-listening" : ""}`}
+                    onClick={startCustomSentenceVoiceCheck}
+                  >
+                    {voiceListeningMode === "custom-sentence" ? (
+                      <Square size={14} />
+                    ) : (
+                      <Mic size={14} />
+                    )}
+                    {voiceListeningMode === "custom-sentence"
+                      ? "Đang nghe cả câu…"
+                      : "Nói thử cả câu để Mây nghe"}
+                  </button>
+                )}
                 <button
                   type="button"
-                  className="button secondary small"
-                  onClick={stopAllSpeech}
+                  className={`button secondary small ${micRecording ? "is-recording" : ""}`}
+                  onClick={toggleMicCheck}
+                >
+                  {micRecording ? <Square size={14} /> : <Mic size={14} />}
+                  {micRecording ? "Dừng ghi âm" : "Tự thu & nghe lại"}
+                </button>
+                <button
+                  type="button"
+                  className="button ghost small"
+                  onClick={() => {
+                    stopVoiceCheck();
+                    stopAllSpeech();
+                    setReadingTokenIndex(null);
+                  }}
                 >
                   <Square size={13} />
                   Dừng
                 </button>
               </div>
             </form>
+
+            {customVoiceError && (
+              <p
+                className="ipa-mic-error"
+                style={{ marginTop: 10 }}
+                role="alert"
+              >
+                {customVoiceError}
+              </p>
+            )}
+
+            {customSentenceReview && (
+              <div
+                className={`ipa-voice-feedback is-${customSentenceReview.status} ipa-sentence-review`}
+                role="status"
+              >
+                {customSentenceReview.status === "matched" ? (
+                  <CheckCircle2 size={18} aria-hidden="true" />
+                ) : (
+                  <Lightbulb size={18} aria-hidden="true" />
+                )}
+                <div className="ipa-voice-feedback-body">
+                  <strong>{customSentenceReview.headline}</strong>
+                  <p>{customSentenceReview.guidance}</p>
+                  {customSentenceReview.missedTokens.length > 0 && (
+                    <div className="ipa-focus-retry-row">
+                      <span>Chạm để nghe chậm từ cần luyện thêm:</span>
+                      {customSentenceReview.missedTokens.map((tok, i) => (
+                        <button
+                          key={`${tok.clean}-${i}`}
+                          type="button"
+                          className="ipa-focus-retry-chip"
+                          onClick={() => speakText(tok.clean || tok.raw, 0.7)}
+                        >
+                          <Volume2 size={12} />
+                          <span lang="en">{tok.clean}</span>
+                          {tok.ipa && <small lang="en">{tok.ipa}</small>}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {micUrl && (
+              <div className="ipa-mic-playback" style={{ marginTop: 10 }}>
+                <span className="ipa-mic-hint">
+                  Bản tự thu của Gùa — nghe lại và so nhịp với nút Đọc chậm
+                  0.75x nhé:
+                </span>
+                <audio
+                  className="ipa-mic-audio"
+                  controls
+                  src={micUrl}
+                  aria-label="Bản tự đọc câu nói của bạn"
+                />
+              </div>
+            )}
 
             {matchedDrill && (
               <p className="ipa-drill-note">
@@ -2345,15 +2825,30 @@ export function IpaStudio() {
                       uniquePhonemes.push(item);
                     }
                   }
+                  const isReadingNow = readingTokenIndex === index;
+                  const isHeardClearly =
+                    customSentenceReview?.matchedIndices.includes(index) ??
+                    false;
                   return (
-                    <div key={`${tok.raw}-${index}`} className="ipa-token-card">
+                    <div
+                      key={`${tok.raw}-${index}`}
+                      className={`ipa-token-card ${isReadingNow ? "is-reading" : ""} ${isHeardClearly ? "is-heard" : ""}`}
+                    >
                       <button
                         type="button"
                         className="ipa-token-word"
                         onClick={() => speakText(tok.clean || tok.raw)}
                       >
                         <strong lang="en">{tok.clean || tok.raw}</strong>
-                        <Volume2 size={13} />
+                        {isHeardClearly ? (
+                          <Check
+                            size={14}
+                            className="ipa-token-heard-icon"
+                            aria-label="Mây nghe rõ từ này"
+                          />
+                        ) : (
+                          <Volume2 size={13} />
+                        )}
                       </button>
                       <div className="ipa-token-ipa" lang="en">
                         {tok.ipa || "—"}

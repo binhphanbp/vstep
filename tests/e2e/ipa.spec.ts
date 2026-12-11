@@ -111,6 +111,14 @@ test("minimal pairs studio supports listening quiz and jumping back to a sound m
   await options.first().click();
   await expect(page.locator(".ipa-quiz-feedback")).toBeVisible();
   await expect(page.locator(".ipa-quiz-card")).toContainText("Đúng");
+  // Complete 5 questions to verify encouraging 5-question round milestone
+  for (let q = 1; q < 5; q++) {
+    await page.getByRole("button", { name: "Câu tiếp theo" }).click();
+    await options.first().click();
+  }
+  await expect(page.locator(".ipa-quiz-milestone")).toContainText(
+    "Hoàn thành lượt 5 câu",
+  );
 
   // Jump straight to the /θ/ mouth model on Tab 1
   await page.getByRole("button", { name: "Khẩu hình /θ/" }).click();
@@ -196,9 +204,10 @@ test("all three /ipa tabs pass WCAG 2.2 AA accessibility and stay overflow-free 
 test("mastered progress persists across reload, phase scrubbing works, and sentence transcriber inflects -s/-ed accurately", async ({
   page,
 }) => {
-  // Provide deterministic browser SpeechRecognition mock to verify live trap coaching & praise
+  // Provide deterministic browser SpeechRecognition mock to verify Tab 1, Tab 2 & Tab 3 coaching
   await page.addInitScript(() => {
-    const queue = [["sin"], ["thin"], ["I think this Thursday is healthy"]];
+    const tab1Queue = [["sin"], ["thin"], ["I think this Thursday is healthy"]];
+    const tab2Queue = [["ship"], ["sheep"]];
     class MockSpeechRecognition {
       lang = "en-GB";
       interimResults = false;
@@ -208,7 +217,11 @@ test("mastered progress persists across reload, phase scrubbing works, and sente
       onerror: ((e: unknown) => void) | null = null;
       onend: (() => void) | null = null;
       start() {
-        const next = queue.shift() ?? ["thin"];
+        const next = document.querySelector("#ipa-panel-transcribe")
+          ? ["I am reading books and worked with those friends nice"]
+          : document.querySelector("#ipa-panel-pairs")
+            ? (tab2Queue.shift() ?? ["sheep"])
+            : (tab1Queue.shift() ?? ["thin"]);
         window.setTimeout(() => {
           const resultList = next.map((transcript) => ({ transcript }));
           this.onresult?.({
@@ -280,6 +293,18 @@ test("mastered progress persists across reload, phase scrubbing works, and sente
   await page.keyboard.press("ArrowRight");
   await expect(page.locator(".ipa-detail-col")).toContainText("/ð/");
 
+  // Tab 2 live speak-test: twin trap ("ship" for "sheep") -> mouth fix, then "sheep" -> praise
+  await page.getByRole("tab", { name: /Cặp âm dễ nhầm/ }).click();
+  const speakSheepBtn = page.getByRole("button", { name: "Nói thử “sheep”" });
+  await speakSheepBtn.click();
+  await expect(
+    page.locator(".ipa-pair-speak-box .ipa-voice-feedback.is-trap"),
+  ).toContainText("ship");
+  await speakSheepBtn.click();
+  await expect(
+    page.locator(".ipa-pair-speak-box .ipa-voice-feedback.is-matched"),
+  ).toContainText("Chuẩn rồi!");
+
   // Sentence IPA transcriber: common irregulars, -s/-ed ending pills, punctuation skipping, full IPA strip
   await page.getByRole("tab", { name: "Tra phiên âm câu nói" }).click();
   await page
@@ -299,4 +324,32 @@ test("mastered progress persists across reload, phase scrubbing works, and sente
     page.locator(".ipa-token-card").filter({ hasText: "worked" }),
   ).toContainText("Đuôi -ed đọc /t/");
   await expect(page.locator(".ipa-tricky-summary")).toBeVisible();
+
+  // Live Tab 3 custom-sentence speak-check highlights heard words
+  await page
+    .getByRole("button", { name: "Nói thử cả câu để Mây nghe" })
+    .click();
+  await expect(page.locator(".ipa-sentence-review")).toContainText("10/10 từ");
+  await expect(page.locator(".ipa-token-card.is-heard")).toHaveCount(10);
+
+  // Regression guards: gives/notes/games/buses/7:30/2 resolve to accurate RP IPA & clean meanings
+  await page
+    .locator("#ipa-sentence-input")
+    .fill("She gives notes, games, and takes 2 buses at 7:30");
+  await page.getByRole("button", { name: "Phân tích phiên âm IPA" }).click();
+  await expect(
+    page.locator(".ipa-token-card").filter({ hasText: "gives" }),
+  ).toContainText("/ɡɪvz/");
+  await expect(
+    page.locator(".ipa-token-card").filter({ hasText: "notes" }),
+  ).toContainText("/nəʊts/");
+  await expect(
+    page.locator(".ipa-token-card").filter({ hasText: "games" }),
+  ).toContainText("/ɡeɪmz/");
+  await expect(
+    page.locator(".ipa-token-card").filter({ hasText: "buses" }),
+  ).toContainText("Đuôi -s/-es đọc /ɪz/");
+  await expect(
+    page.locator(".ipa-token-card").filter({ hasText: "7:30" }),
+  ).toContainText("/ˈsevn ˈθɜːti/");
 });

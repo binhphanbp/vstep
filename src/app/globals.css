@@ -6588,6 +6588,7 @@ body *::-webkit-scrollbar-thumb:active {
   flex-wrap: nowrap;
   gap: 6px;
   align-items: center;
+  width: fit-content;
   max-width: 100%;
 }
 .ipa-tabs .filter {
@@ -6646,12 +6647,13 @@ body *::-webkit-scrollbar-thumb:active {
   gap: 6px;
 }
 .ipa-mini-pill {
-  padding: 6px 11px;
+  min-height: 36px;
+  padding: 6px 12px;
   border-radius: 999px;
   border: 1px solid #e6d2dd;
   background: #ffffff;
   color: #54454f;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 500;
   transition:
     background-color var(--dur-base) var(--ease-soft),
@@ -7025,11 +7027,22 @@ body *::-webkit-scrollbar-thumb:active {
 .ipa-mic-hint {
   font-size: 12px;
   color: #665962;
-  flex: 1 1 180px;
+  line-height: 1.45;
+}
+.ipa-mic-playback {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: #fff7fb;
+  border: 1px solid #ecd6e2;
 }
 .ipa-mic-audio {
-  height: 32px;
-  flex: 1 1 180px;
+  width: 100%;
+  height: 36px;
+  flex: 0 0 auto;
+  display: block;
   max-width: 100%;
 }
 .ipa-mic-error {
@@ -7468,8 +7481,13 @@ body *::-webkit-scrollbar-thumb:active {
   border-top: 1px solid #f5e9ef;
 }
 .ipa-phoneme-jump {
-  padding: 2px 7px;
-  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  min-width: 28px;
+  padding: 3px 8px;
+  border-radius: 8px;
   border: 1px solid #e7d5df;
   background: #f9f0f5;
   color: #4a3743;
@@ -7479,6 +7497,10 @@ body *::-webkit-scrollbar-thumb:active {
     background-color var(--dur-fast) var(--ease-soft),
     border-color var(--dur-fast) var(--ease-soft),
     color var(--dur-fast) var(--ease-soft);
+}
+.ipa-tricky-summary .ipa-phoneme-jump {
+  min-height: 32px;
+  padding: 4px 10px;
 }
 .ipa-phoneme-jump.is-tricky {
   background: #fae4ee;
@@ -8324,6 +8346,134 @@ body *::-webkit-scrollbar-thumb:active {
   gap: 14px;
   padding: 4px 13px 14px;
   border-top: 1px solid #f4e6ed;
+}
+
+/* Confidence micro-encouragement, Tab 2 speak-check & milestones, Tab 3 live follow + review */
+.ipa-roadmap-encourage {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #7d254e;
+  font-weight: 500;
+}
+.ipa-roadmap-encourage svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #b43c72;
+}
+.ipa-anchor-prefix {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #6b5b65;
+}
+.ipa-pair-row.is-selected-pair .ipa-pair-word {
+  border-color: #dfafc6;
+  background: #fff9fc;
+}
+.ipa-pair-speak-box {
+  margin-top: 16px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: #fff8fc;
+  border: 1px solid #ebd4e0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ipa-pair-speak-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+.ipa-pair-speak-head h3 {
+  font-size: 14px;
+  color: #3a2d36;
+  margin: 0;
+}
+.ipa-pair-speak-head span {
+  font-size: 12px;
+  color: #63555e;
+}
+.ipa-pair-speak-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ipa-quiz-milestone {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: #fff6fb;
+  border: 1px solid #e7bed3;
+  color: #6e1f44;
+  font-size: 12.5px;
+  line-height: 1.48;
+}
+.ipa-quiz-milestone svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #b43c72;
+}
+.ipa-quiz-milestone strong {
+  display: block;
+  font-size: 13px;
+  color: #5c1939;
+}
+.ipa-quiz-milestone p {
+  margin-top: 2px;
+  color: #55424d;
+}
+.ipa-sentence-review {
+  margin-top: 12px;
+}
+.ipa-focus-retry-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+.ipa-focus-retry-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid #e3bed0;
+  background: #ffffff;
+  color: #59263e;
+  font-size: 12px;
+  font-weight: 600;
+}
+.ipa-focus-retry-chip small {
+  font-weight: 500;
+  color: #823759;
+}
+.ipa-focus-retry-chip:hover {
+  border-color: #b43c72;
+  background: #fff2f8;
+}
+.ipa-token-card.is-reading {
+  border-color: #c24178;
+  background: #fff3f8;
+  box-shadow: 0 0 0 2px rgba(194, 65, 120, 0.16);
+}
+.ipa-token-card.is-heard:not(.is-reading) {
+  border-color: #a7d9bc;
+  background: #f5fcf7;
+}
+.ipa-token-heard-icon {
+  color: #1f6d41;
+  flex-shrink: 0;
 }
 
 @media (max-width: 1179px) {

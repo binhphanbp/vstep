@@ -232,13 +232,27 @@ export function lemmatizeWord(rawWord: string): string[] {
 
   const base = stripped || w;
   if (base.endsWith("ies") && base.length > 4) push(`${base.slice(0, -3)}y`);
+  if (base.endsWith("es") && base.length > 3) {
+    // Strip full `-es` first only after true English `-es` endings (ss/sh/ch/x/zz/o
+    // or common -s singular nouns like bus/gas/focus); otherwise keep silent `-e`
+    // first so `notes -> note`, `games -> game`, `gives -> give`, `uses -> use`
+    // never get hijacked by `not`, `gam`, `gif`, or `us`.
+    if (
+      /(?:ss|sh|ch|x|zz|o)es$/.test(base) ||
+      /(?:bus|gas|plus|focus|bonus|campus|virus|status|chorus|lens)es$/.test(
+        base,
+      )
+    ) {
+      push(base.slice(0, -2));
+      push(base.slice(0, -1));
+    } else {
+      push(base.slice(0, -1));
+      push(base.slice(0, -2));
+    }
+  }
   if (base.endsWith("ves") && base.length > 4) {
     push(`${base.slice(0, -3)}f`);
     push(`${base.slice(0, -3)}fe`);
-  }
-  if (base.endsWith("es") && base.length > 3) {
-    push(base.slice(0, -2));
-    push(base.slice(0, -1));
   }
   if (
     base.endsWith("s") &&

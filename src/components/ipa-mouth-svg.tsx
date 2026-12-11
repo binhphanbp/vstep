@@ -574,13 +574,13 @@ export function IpaMouthSvg({ phoneme, progress, playing }: Props) {
 
         {/* Crisp, zero-overlap Vietnamese anatomical callouts */}
         <g
-          fontSize="10.5"
+          fontSize="11.2"
           fontWeight="600"
-          fill="#5c4c56"
+          fill="#4f3f49"
           fontFamily="var(--font-main), sans-serif"
         >
           {/* Top-left callout cleanly outside head contour */}
-          <text x="14" y="25" fontSize="9.8" fill="#71606a">
+          <text x="14" y="25" fontSize="10.8" fill="#5e4d57">
             Gờ lợi &amp; Răng cửa
           </text>
           <path
@@ -592,10 +592,10 @@ export function IpaMouthSvg({ phoneme, progress, playing }: Props) {
           />
 
           {/* Paper strip labels */}
-          <text x="14" y="77" fill={paperStrong ? "#9e2e60" : "#6c5d66"}>
+          <text x="14" y="77" fill={paperStrong ? "#9e2e60" : "#5e4d57"}>
             Tờ giấy
           </text>
-          <text x="10" y="184" fontSize="9.3" fill="#6f6069">
+          <text x="10" y="184" fontSize="10.4" fill="#5e4d57">
             {paperStrong ? "Bay khi bật hơi" : "Gần như đứng yên"}
           </text>
 
