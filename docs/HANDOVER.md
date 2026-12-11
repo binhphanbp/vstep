@@ -2,7 +2,7 @@
 
 **Ngày cập nhật báo cáo:** 29/11/2026
 
-**Mốc nền tảng được đánh giá:** release Reading và Listening `6cdbbfe` ngày 13/09/2026. **Cập nhật 10/12/2026:** bản năm đề nhập, chấm bài bằng AI, từ điển bôi đen 2 tầng, hướng dẫn trực quan Rùa nhỏ, thanh cuộn tùy biến và Bảng IPA & khẩu hình phát âm (`/ipa`) đạt **440 unit, 232 E2E**, build 108 route, axe trên 20 màn (bản đề nhập ban đầu phát hành ở commit `ff8faef`, đề 131 sau đó được gỡ còn năm đề). Năm đề 132–135 và Review 13/09 có đủ 375 đáp án Nghe/Đọc; đề 131 thiếu khóa đáp án và transcript nên đã được gỡ khỏi kho. CI và smoke production đúng SHA đều đạt; chi tiết và phạm vi còn mở ghi trong QUALITY.md và STATUS.md. Release `32422fa` ngày 14/09 là mốc trước đó.
+**Mốc nền tảng được đánh giá:** release Reading và Listening `6cdbbfe` ngày 13/09/2026. **Cập nhật 10/12/2026:** bản năm đề nhập, chấm bài bằng AI, từ điển bôi đen 2 tầng, hướng dẫn trực quan Rùa nhỏ, thanh cuộn tùy biến và Bảng IPA & khẩu hình phát âm (`/ipa`) đạt **440 unit, 232 E2E**, build 109 route, axe trên 20 màn (bản đề nhập ban đầu phát hành ở commit `ff8faef`, đề 131 sau đó được gỡ còn năm đề). Năm đề 132–135 và Review 13/09 có đủ 375 đáp án Nghe/Đọc; đề 131 thiếu khóa đáp án và transcript nên đã được gỡ khỏi kho. CI và smoke production đúng SHA đều đạt; chi tiết và phạm vi còn mở ghi trong QUALITY.md và STATUS.md. Release `32422fa` ngày 14/09 là mốc trước đó.
 **Nhánh chính:** `main`  
 **Repository:** <https://github.com/binhphanbp/vstep>  
 **Bản HTTPS pilot:** <https://vstep-turtle.vercel.app>

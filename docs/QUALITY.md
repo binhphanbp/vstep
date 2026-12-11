@@ -613,7 +613,7 @@ Lớp chú giải bằng chứng theo đó phủ **64/111** câu (trước là 5
 
 - Bản DOCX bàn giao được dựng lại từ `docs/HANDOVER.md` theo mốc hiện hành.
 - **Sửa nguyên nhân chứ không chỉ sửa con số.** Trang bìa báo cáo ghi cứng "57 unit test và 40 E2E" và đã sai suốt ba release, vì con số tồn tại ở hai nơi. Script nay **đọc số liệu từ chính HANDOVER.md** (unit, E2E, số route, số màn axe, ngày cập nhật); thiếu dòng số liệu đó thì script **dừng với lỗi** thay vì in ra con số cũ một cách tự tin.
-- Kiểm lại báo cáo Word ở mốc trước: 219 đoạn, 9 bảng, 189 unit / 67 E2E / 107 route / 16 màn axe. Bản làm việc hiện tại có đủ 440 unit / 232 E2E / 108 route; báo cáo Word được dựng lại đồng bộ từ nguồn.
+- Kiểm lại báo cáo Word ở mốc trước: 219 đoạn, 9 bảng, 189 unit / 67 E2E / 107 route / 16 màn axe. Bản làm việc hiện tại có đủ 440 unit / 232 E2E / 109 route; báo cáo Word được dựng lại đồng bộ từ nguồn.
 
 ## Đợt 1 của kế hoạch tiếp theo: so được hai lần thi, và dùng hết giờ đã hẹn
 

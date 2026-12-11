@@ -57,7 +57,7 @@ const e2eTests = chromiumTests + crossBrowserTests * 2;
  * `/papers/[id]` rows themselves). Taken from the build output ("Generating
  * static pages (n/n)"), which read 108 with 83 lessons and 5 papers.
  */
-const NON_LESSON_ROUTES = 20;
+const NON_LESSON_ROUTES = 21;
 const routes = allLessons.length + paperCatalog.length + NON_LESSON_ROUTES;
 const questions = allLessons.reduce(
   (sum, lesson) => sum + lesson.questions.length,

@@ -276,6 +276,10 @@ test("mastered progress persists across reload, phase scrubbing works, and sente
       ["I think this Thursday is healthy"],
     ];
     const tab2Queue = [["ship"], ["sheep"]];
+    const tab3Queue = [
+      ["I am reading books and worked with those friends nice"],
+      ["She give note games and take 2 buses at 7 30"],
+    ];
     class MockSpeechRecognition {
       lang = "en-GB";
       interimResults = false;
@@ -286,7 +290,9 @@ test("mastered progress persists across reload, phase scrubbing works, and sente
       onend: (() => void) | null = null;
       start() {
         const next = document.querySelector("#ipa-panel-transcribe")
-          ? ["I am reading books and worked with those friends nice"]
+          ? (tab3Queue.shift() ?? [
+              "I am reading books and worked with those friends nice",
+            ])
           : document.querySelector("#ipa-panel-pairs")
             ? (tab2Queue.shift() ?? ["sheep"])
             : (tab1Queue.shift() ?? ["thin"]);
@@ -324,12 +330,30 @@ test("mastered progress persists across reload, phase scrubbing works, and sente
   await expect(page.locator(".ipa-voice-feedback.is-trap")).toContainText(
     "Gần được rồi!",
   );
+  await expect(
+    page.locator(".ipa-voice-feedback.is-trap .ipa-fb-tag"),
+  ).toBeVisible();
+  await expect(
+    page.locator(".ipa-voice-feedback.is-trap .ipa-fb-diff"),
+  ).toContainText("sin");
+  await expect(page.locator(".ipa-voice-feedback.is-trap")).toContainText(
+    "Làm tốt:",
+  );
+  await expect(page.locator(".ipa-voice-feedback.is-trap")).toContainText(
+    "Chỉnh nhẹ:",
+  );
   await voiceBtn.click();
   await expect(page.locator(".ipa-rescue-box")).toBeVisible();
   await voiceBtn.click();
   await expect(page.locator(".ipa-voice-feedback.is-matched")).toContainText(
     "Chuẩn rồi!",
   );
+  // Session coach summary card appears automatically after >= 2 practice attempts
+  await expect(page.locator(".ipa-session-report")).toBeVisible();
+  await expect(page.locator(".ipa-session-report")).toContainText(
+    "Nhận xét phiên luyện của Gùa",
+  );
+  await expect(page.locator(".ipa-session-strengths")).toContainText("thin");
 
   // Sentence shadowing voice check
   await page.getByRole("button", { name: "Nói theo câu này" }).click();
@@ -423,6 +447,16 @@ test("mastered progress persists across reload, phase scrubbing works, and sente
   await expect(
     page.locator(".ipa-token-card").filter({ hasText: "7:30" }),
   ).toContainText("/ˈsevn ˈθɜːti/");
+  // Dropped -s ending detection in Tab 3 sentence review ("gives/notes/takes" spoken without -s)
+  await page
+    .getByRole("button", { name: "Nói thử cả câu để Mây nghe" })
+    .click();
+  await expect(page.locator(".ipa-sentence-review .ipa-fb-tag")).toContainText(
+    "Rớt âm cuối",
+  );
+  await expect(
+    page.locator(".ipa-sentence-review .ipa-fb-checklist"),
+  ).toContainText("gives");
   await expect(
     page.getByRole("button", { name: "Đọc tách từng từ" }),
   ).toBeVisible();

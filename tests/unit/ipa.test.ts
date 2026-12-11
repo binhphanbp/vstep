@@ -25,8 +25,10 @@ import {
   VSTEP_MISPRONOUNCED_WORDS,
   WRONG_VS_RIGHT_CONTRASTS,
   allCoachIdsValid,
+  buildSessionCoachReport,
   computeRoadmapProgress,
   confidenceMessageForMastered,
+  detectDroppedEnding,
   detectPrimaryStressSyllable,
   evaluateCustomSentenceSpeech,
   evaluateMinimalPairSpeech,
@@ -40,6 +42,13 @@ import {
   plainSoundFeel,
   summarizeQuickDiagnostic,
 } from "../../src/lib/ipa-coach";
+import { analyzeAudioSamples } from "../../src/lib/ipa-audio";
+import { handleIpaCoach } from "../../src/lib/grading/ipa-coach-ai";
+import {
+  GradeLimiter,
+  PASSCODE_HEADER,
+  type GradeDeps,
+} from "../../src/lib/grading/server";
 import { vocabulary } from "../../src/lib/content";
 
 describe("44-phoneme British IPA dataset and helpers", () => {
@@ -234,7 +243,7 @@ describe("44-phoneme British IPA dataset and helpers", () => {
     }
   });
 
-  it("balances minimal-pair quiz turns with an anti-streak guard and derives mouth posture badges", () => {
+  it("balances minimal-pair quiz turns with an anti-streak guard and derives mouth posture badges", async () => {
     // Even if random always favors side A (< 0.5), the anti-streak guard flips on turn 3
     const turn1 = nextMinimalPairTurn(4, null, 0.1);
     const turn2 = nextMinimalPairTurn(4, turn1, 0.1);
@@ -521,5 +530,246 @@ describe("44-phoneme British IPA dataset and helpers", () => {
         "sentence",
       ).status,
     ).toBe("retry");
+
+    // 4-pillar pronunciation feedback: dropped endings, dynamic L1 substitutions, sentence checklist, session report
+    expect(detectDroppedEnding("health", "hell")?.label).toContain("âm cuối");
+    expect(detectDroppedEnding("worked", "work")?.label).toContain("-ed");
+    expect(detectDroppedEnding("gives", "give")?.label).toContain("-s");
+    expect(detectDroppedEnding("think", "think")).toBeNull();
+
+    const dynSub = evaluateSpokenAttempt(th, "think", ["sink"]);
+    expect(dynSub.status).toBe("trap");
+    expect(dynSub.errorKind).toBe("consonant-sub");
+    expect(dynSub.diagnosisTag).toContain("/θ/ → /s");
+    expect(dynSub.praise?.length).toBeGreaterThan(10);
+    expect(dynSub.mouthStep?.length).toBeGreaterThan(10);
+
+    const dropEnd = evaluateSpokenAttempt(th, "health", ["hell"]);
+    expect(dropEnd.status).toBe("trap");
+    expect(dropEnd.errorKind).toBe("final-drop");
+    expect(dropEnd.diagnosisTag).toContain("Rớt");
+
+    const shSound = findIpaById("sh")!;
+    expect(evaluateSpokenAttempt(shSound, "she", ["see"]).status).toBe("trap");
+
+    const workedTokens = [
+      {
+        raw: "She",
+        clean: "She",
+        entry: null,
+        ipa: "/ʃiː/",
+        meaning: "cô ấy",
+        phonemes: [shSound],
+      },
+      {
+        raw: "worked",
+        clean: "worked",
+        entry: null,
+        ipa: "/wɜːkt/",
+        meaning: "đã làm việc",
+        phonemes: [findIpaById("er-long")!, findIpaById("t")!],
+      },
+      {
+        raw: "well",
+        clean: "well",
+        entry: null,
+        ipa: "/wel/",
+        meaning: "tốt",
+        phonemes: [findIpaById("w")!],
+      },
+    ];
+    const sentDrop = evaluateCustomSentenceSpeech(workedTokens, [
+      "She work well",
+    ]);
+    expect(sentDrop.droppedEndingWords).toContain("worked");
+    expect(sentDrop.strengthNote.length).toBeGreaterThan(10);
+    expect(sentDrop.fixChecklist.some((c) => c.includes("worked"))).toBe(true);
+
+    // Session coach report aggregates real session attempts
+    expect(buildSessionCoachReport([])).toBeNull();
+    expect(
+      buildSessionCoachReport([
+        {
+          label: "thin (/θ/)",
+          ok: true,
+          soundId: "th-voiceless",
+        },
+      ]),
+    ).toBeNull();
+    const report = buildSessionCoachReport([
+      {
+        label: "thin (/θ/)",
+        ok: true,
+        errorKind: "exact",
+        soundId: "th-voiceless",
+      },
+      {
+        label: "health (/θ/)",
+        ok: false,
+        errorKind: "final-drop",
+        soundId: "th-voiceless",
+      },
+      {
+        label: "she (/ʃ/)",
+        ok: false,
+        errorKind: "consonant-sub",
+        soundId: "sh",
+      },
+    ]);
+    expect(report?.clearCount).toBe(1);
+    expect(report?.totalAttempts).toBe(3);
+    expect(report?.strengths).toContain("thin (/θ/)");
+    expect(
+      report?.focusAdvice.some((tip) => tip.toLowerCase().includes("âm cuối")),
+    ).toBe(true);
+    expect(report?.nextAction.label.length).toBeGreaterThan(5);
+
+    // Client-side Web Audio acoustic analyzer (volume, clipping, vowel length, VSTEP pacing)
+    const sr = 16000;
+    const makeTone = (sec: number, amp: number, square = false) => {
+      const out = new Float32Array(Math.round(sr * sec));
+      for (let i = 0; i < out.length; i++) {
+        const s = Math.sin((2 * Math.PI * 220 * i) / sr);
+        out[i] = square ? (s >= 0 ? amp : -amp) : s * amp;
+      }
+      return out;
+    };
+    const silentRes = analyzeAudioSamples(new Float32Array(100), sr, {
+      kind: "word",
+      word: "thin",
+      phonemeSymbol: "θ",
+      longVowel: false,
+      shortVowel: false,
+    });
+    expect(silentRes.clarity).toBe("silent");
+
+    const quietRes = analyzeAudioSamples(makeTone(0.8, 0.015), sr, {
+      kind: "word",
+      word: "thin",
+      phonemeSymbol: "θ",
+      longVowel: false,
+      shortVowel: false,
+    });
+    expect(quietRes.clarity).toBe("quiet");
+
+    const clippedRes = analyzeAudioSamples(makeTone(0.8, 1.0, true), sr, {
+      kind: "word",
+      word: "pea",
+      phonemeSymbol: "p",
+      longVowel: false,
+      shortVowel: false,
+    });
+    expect(clippedRes.clarity).toBe("clipped");
+
+    const shortLongVowelRes = analyzeAudioSamples(makeTone(0.22, 0.25), sr, {
+      kind: "word",
+      word: "sheep",
+      phonemeSymbol: "iː",
+      longVowel: true,
+      shortVowel: false,
+    });
+    expect(shortLongVowelRes.clarity).toBe("clear");
+    expect(shortLongVowelRes.tip).toContain("DÀI");
+
+    const fastSentRes = analyzeAudioSamples(makeTone(1.2, 0.25), sr, {
+      kind: "sentence",
+      wordCount: 10,
+    });
+    expect(fastSentRes.clarity).toBe("clear");
+    expect(fastSentRes.wordsPerSec).toBeGreaterThan(3.5);
+    expect(fastSentRes.tip).toContain("hơi nhanh");
+
+    const idealSentRes = analyzeAudioSamples(makeTone(2.6, 0.25), sr, {
+      kind: "sentence",
+      wordCount: 6,
+    });
+    expect(idealSentRes.clarity).toBe("clear");
+    expect(idealSentRes.praise).toContain("vừa tai");
+
+    // Server route handler handleIpaCoach: config gate, passcode gate, validation, and mocked Gemini 200
+    const fakeDeps = (overrides?: Partial<GradeDeps>): GradeDeps => ({
+      env: {
+        GEMINI_API_KEY: "test-key",
+        GRADER_PASSCODE: "123456789012",
+      },
+      limiter: new GradeLimiter(20, 2),
+      generate: () => async () => ({
+        status: "reviewed",
+        verdict: "gan-chuan",
+        clarityScore: 8,
+        heardAs: "sin",
+        praise: "Giọng đọc rõ ràng và tự tin!",
+        issues: [
+          {
+            sound: "/θ/",
+            detail: "Đầu lưỡi hơi thụt vào trong nên nghe gần sang /s/.",
+            fix: "Thò đầu lưỡi nhẹ ra giữa 2 răng cửa rồi thổi gió êm.",
+          },
+        ],
+        nextStep: "Nói chậm từ “thin” 2 lần với đầu lưỡi giữa 2 răng.",
+      }),
+      ...overrides,
+    });
+
+    const unconfigured = await handleIpaCoach(
+      new Request("https://local/api/ipa/coach", { method: "POST" }),
+      fakeDeps({ env: {} }),
+    );
+    expect(unconfigured.status).toBe(503);
+
+    const wrongPass = await handleIpaCoach(
+      new Request("https://local/api/ipa/coach", {
+        method: "POST",
+        headers: { [PASSCODE_HEADER]: "wrong-pass" },
+      }),
+      fakeDeps(),
+    );
+    expect(wrongPass.status).toBe(401);
+
+    const badMimeForm = new FormData();
+    badMimeForm.set("meta", JSON.stringify({ mode: "word", target: "thin" }));
+    badMimeForm.set(
+      "audio",
+      new File([new Uint8Array(600)], "clip.txt", { type: "text/plain" }),
+    );
+    const badMimeRes = await handleIpaCoach(
+      new Request("https://local/api/ipa/coach", {
+        method: "POST",
+        headers: { [PASSCODE_HEADER]: "123456789012" },
+        body: badMimeForm,
+      }),
+      fakeDeps(),
+    );
+    expect(badMimeRes.status).toBe(415);
+
+    const okForm = new FormData();
+    okForm.set(
+      "meta",
+      JSON.stringify({
+        mode: "word",
+        target: "thin",
+        ipa: "/θɪn/",
+        soundSymbol: "θ",
+      }),
+    );
+    okForm.set(
+      "audio",
+      new File([new Uint8Array(700)], "clip.webm", { type: "audio/webm" }),
+    );
+    const okRes = await handleIpaCoach(
+      new Request("https://local/api/ipa/coach", {
+        method: "POST",
+        headers: { [PASSCODE_HEADER]: "123456789012" },
+        body: okForm,
+      }),
+      fakeDeps(),
+    );
+    expect(okRes.status).toBe(200);
+    const okBody = (await okRes.json()) as {
+      review: { clarityScore: number; verdict: string; issues: unknown[] };
+    };
+    expect(okBody.review.clarityScore).toBe(8);
+    expect(okBody.review.verdict).toBe("gan-chuan");
+    expect(okBody.review.issues).toHaveLength(1);
   });
 });

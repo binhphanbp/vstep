@@ -1,5 +1,6 @@
 import type { GradeFailure } from "./server";
 import type { GradeProgress } from "./generate";
+import type { IpaAiCoachReview } from "./ipa-coach-ai";
 import type { SpeakingGrade } from "./speaking";
 import type { WritingGrade } from "./writing";
 
@@ -301,4 +302,77 @@ export async function requestSpeakingGrade(
     );
   }
   return readReply<SpeakingGrade>(response, onProgress);
+}
+
+export type IpaAiCoachRequest = {
+  mode: "word" | "sentence";
+  target: string;
+  ipa?: string;
+  soundSymbol?: string;
+  audio: Blob;
+};
+
+/**
+ * Sends a single recorded pronunciation clip on `/ipa` to Gemini for real-audio
+ * phonetic feedback using the same passcode as Writing/Speaking AI grading.
+ */
+export async function requestIpaAiCoach(
+  payload: IpaAiCoachRequest,
+  passcode: string,
+  signal?: AbortSignal,
+): Promise<IpaAiCoachReview> {
+  const form = new FormData();
+  form.set(
+    "meta",
+    JSON.stringify({
+      mode: payload.mode,
+      target: payload.target,
+      ...(payload.ipa ? { ipa: payload.ipa } : {}),
+      ...(payload.soundSymbol ? { soundSymbol: payload.soundSymbol } : {}),
+    }),
+  );
+  form.set("audio", payload.audio, "ipa-clip");
+
+  let response: Response;
+  try {
+    response = await fetch("/api/ipa/coach", {
+      method: "POST",
+      headers: {
+        accept: "application/json",
+        "x-grader-passcode": passcode,
+      },
+      body: form,
+      signal,
+    });
+  } catch (error) {
+    throw new GradeRequestError(
+      (error as Error).name === "AbortError" ? "aborted" : "network",
+      undefined,
+      describeError(error),
+    );
+  }
+
+  let body: {
+    review?: IpaAiCoachReview;
+    error?: GradeFailure;
+    retryAfter?: number;
+    detail?: string;
+  };
+  try {
+    body = await response.json();
+  } catch {
+    throw new GradeRequestError(
+      response.ok ? "bad-reply" : "model",
+      undefined,
+      `HTTP ${response.status}, không phải JSON`,
+    );
+  }
+  if (response.ok && body.review) {
+    return body.review;
+  }
+  throw new GradeRequestError(
+    body.error ?? "model",
+    body.retryAfter,
+    [`HTTP ${response.status}`, body.detail].filter(Boolean).join(" · "),
+  );
 }

@@ -966,11 +966,29 @@ export function pickDailyWarmup(
   return picked.slice(0, count);
 }
 
+export type FeedbackErrorKind =
+  | "exact"
+  | "final-drop"
+  | "consonant-sub"
+  | "vowel-shift"
+  | "stress-or-pace"
+  | "quiet";
+
 export type VoiceCheckOutcome = {
   status: "matched" | "trap" | "retry";
   heard: string;
   headline: string;
   guidance: string;
+  /** Short coach badge naming the exact root cause (e.g. "Rớt âm cuối"). */
+  diagnosisTag?: string;
+  /** Structured category for session coaching analytics. */
+  errorKind?: FeedbackErrorKind;
+  /** Target word/phrase for clear side-by-side comparison. */
+  targetWord?: string;
+  /** Warm specific praise for what the learner already did right. */
+  praise?: string;
+  /** Single concrete 10-second physical mouth adjustment to try next. */
+  mouthStep?: string;
 };
 
 const SPOKEN_DIGIT_WORDS: Record<string, string> = {
@@ -1115,10 +1133,262 @@ function sentenceTokenMatches(
   );
 }
 
+const DROPPABLE_ENDINGS: readonly {
+  suffix: string;
+  label: string;
+  cue: string;
+}[] = [
+  {
+    suffix: "th",
+    label: "âm cuối /θ/ (th)",
+    cue: "Giữ thêm nửa nhịp ở cuối từ rồi thè nhẹ đầu lưỡi giữa 2 răng thổi gió êm.",
+  },
+  {
+    suffix: "sh",
+    label: "âm cuối /ʃ/ (sh)",
+    cue: "Chốt cuối từ bằng nhịp chu môi thổi gió êm thay vì ngắt ngang nguyên âm.",
+  },
+  {
+    suffix: "ch",
+    label: "âm cuối /tʃ/ (ch)",
+    cue: "Chu môi bật gọn nhịp /tʃ/ ở cuối từ để nghe rõ nét.",
+  },
+  {
+    suffix: "ed",
+    label: "đuôi quá khứ -ed",
+    cue: "Nhớ bật nhẹ /t/, /d/ hoặc thêm /ɪd/ ở cuối từ — đây là chỗ dễ mất điểm nhất khi thi VSTEP.",
+  },
+  {
+    suffix: "es",
+    label: "đuôi -es",
+    cue: "Nhớ phát rõ vần cuối /ɪz/ hoặc /z/ ở cuối từ thay vì bỏ rơi âm cuối.",
+  },
+  {
+    suffix: "ng",
+    label: "âm mũi cuối /ŋ/ (ng)",
+    cue: "Nâng cuống lưỡi để hơi vang lên mũi ở cuối từ thay vì ngắt sớm.",
+  },
+  {
+    suffix: "s",
+    label: "đuôi -s (/s/ hoặc /z/)",
+    cue: "Thêm 1 tiếng xì nhẹ /s/ hoặc rung /z/ ở cuối từ để câu nói chuẩn ngữ pháp và tự nhiên hơn.",
+  },
+  {
+    suffix: "t",
+    label: "âm cuối /t/",
+    cue: "Chạm nhẹ đầu lưỡi lên chân răng trên và bật gọn 1 hơi /t/ ở cuối từ.",
+  },
+  {
+    suffix: "d",
+    label: "âm cuối /d/",
+    cue: "Chạm nhẹ đầu lưỡi sau răng trên và rung nhẹ cổ họng chốt cuối từ.",
+  },
+  {
+    suffix: "k",
+    label: "âm cuối /k/",
+    cue: "Nâng cuống lưỡi bật nhẹ tiếng /k/ ở cuối từ thay vì bỏ lửng.",
+  },
+  {
+    suffix: "p",
+    label: "âm cuối /p/",
+    cue: "Khép nhẹ 2 môi chốt âm /p/ ở cuối từ để tách hẳn khỏi các từ mở.",
+  },
+  {
+    suffix: "v",
+    label: "âm cuối /v/",
+    cue: "Chạm nhẹ răng trên lên môi dưới và rung cổ chốt cuối từ.",
+  },
+  {
+    suffix: "f",
+    label: "âm cuối /f/",
+    cue: "Chạm nhẹ răng trên lên môi dưới và thổi nhẹ 1 làn hơi gió chốt cuối từ.",
+  },
+];
+
+/**
+ * Detects whether the learner pronounced the word stem cleanly but dropped the
+ * final English consonant or `-s/-ed` inflection (e.g. `health -> hell`,
+ * `worked -> work`, `books -> book`, `seat -> see`).
+ */
+export function detectDroppedEnding(
+  targetClean: string,
+  heardClean: string,
+): { label: string; cue: string } | null {
+  if (!targetClean || !heardClean || targetClean === heardClean) return null;
+  if (targetClean.length < 3 || heardClean.length < 2) return null;
+  // Special high-frequency VSTEP stems where dropping the ending changes spelling slightly
+  if (
+    targetClean === "health" &&
+    (heardClean === "hell" || heardClean === "help")
+  ) {
+    return DROPPABLE_ENDINGS[0];
+  }
+  if (targetClean === "gives" && heardClean === "give") {
+    return DROPPABLE_ENDINGS[6];
+  }
+  if (
+    targetClean.endsWith("ed") &&
+    (heardClean === targetClean.slice(0, -2) ||
+      heardClean === targetClean.slice(0, -1))
+  ) {
+    return DROPPABLE_ENDINGS[3];
+  }
+  for (const rule of DROPPABLE_ENDINGS) {
+    if (
+      targetClean.endsWith(rule.suffix) &&
+      targetClean.length - rule.suffix.length >= 2
+    ) {
+      const stem = targetClean.slice(0, -rule.suffix.length);
+      if (heardClean === stem || heardClean === `${stem}e`) {
+        return { label: rule.label, cue: rule.cue };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Dynamic Vietnamese L1 substitution classifier across all 44 phonemes and
+ * all 4 example words (not just the single anchor word).
+ */
+function detectDynamicSubstitution(
+  phoneme: IpaPhoneme,
+  targetClean: string,
+  heardClean: string,
+  coach: PhonemeCoach,
+): {
+  errorKind: FeedbackErrorKind;
+  diagnosisTag: string;
+  praise: string;
+  mouthStep: string;
+} | null {
+  if (!heardClean || heardClean === targetClean) return null;
+
+  // Dynamic onset / core checks for any example word of this phoneme
+  const id = phoneme.id;
+  if (id === "th-voiceless") {
+    const rest = targetClean.startsWith("th") ? targetClean.slice(2) : "";
+    if (
+      (rest &&
+        ["s", "t", "f", "p", "d"].some((p) => heardClean === `${p}${rest}`)) ||
+      (targetClean === "think" &&
+        ["sink", "tink", "thing", "pink", "fink"].includes(heardClean)) ||
+      (targetClean === "thank" &&
+        ["sank", "tank", "bank", "fang"].includes(heardClean))
+    ) {
+      return {
+        errorKind: "consonant-sub",
+        diagnosisTag: "Lệch đầu lưỡi (/θ/ → /s, t/)",
+        praise:
+          "Phần vần và nhịp từ đã đúng — chỉ cần đổi vị trí đầu lưỡi ở âm /θ/!",
+        mouthStep: coach.trapFix,
+      };
+    }
+  }
+  if (id === "th-voiced") {
+    const rest = targetClean.startsWith("th") ? targetClean.slice(2) : "";
+    if (rest && ["d", "z", "t"].some((p) => heardClean === `${p}${rest}`)) {
+      return {
+        errorKind: "consonant-sub",
+        diagnosisTag: "Bật cứng /d/ thay vì kẹp lưỡi /ð/",
+        praise:
+          "Gùa đã giữ được độ rung cổ — giờ chỉ cần đưa đầu lưỡi ra nhẹ giữa 2 răng!",
+        mouthStep: coach.trapFix,
+      };
+    }
+  }
+  if (id === "sh") {
+    const rest = targetClean.startsWith("sh") ? targetClean.slice(2) : "";
+    if (rest && (heardClean === `s${rest}` || heardClean === `ch${rest}`)) {
+      return {
+        errorKind: "consonant-sub",
+        diagnosisTag: "Chưa chu môi tròn (/ʃ/ → /s/)",
+        praise:
+          "Luồng hơi gió đã rất êm — chỉ cần chu tròn 2 môi ra trước rõ hơn!",
+        mouthStep: coach.trapFix,
+      };
+    }
+  }
+  if (id === "tsh") {
+    const rest = targetClean.startsWith("ch") ? targetClean.slice(2) : "";
+    if (rest && (heardClean === `sh${rest}` || heardClean === `s${rest}`)) {
+      return {
+        errorKind: "consonant-sub",
+        diagnosisTag: "Thiếu nhịp bật sắc (/tʃ/ → /ʃ/)",
+        praise:
+          "Khẩu hình chu môi đã đúng hướng — thêm 1 nhịp chặn hơi rồi bật gọn là chuẩn!",
+        mouthStep: coach.trapFix,
+      };
+    }
+  }
+  if (id === "p" || id === "t" || id === "k") {
+    const pairs: Record<string, string> = { p: "b", t: "d", k: "g" };
+    const voicedChar = pairs[id];
+    if (
+      targetClean.startsWith(id) &&
+      heardClean === `${voicedChar}${targetClean.slice(1)}`
+    ) {
+      return {
+        errorKind: "consonant-sub",
+        diagnosisTag: `Bật hơi còn nhẹ (/${phoneme.symbol}/ → /${voicedChar}/)`,
+        praise:
+          "Vị trí đặt môi/lưỡi đã chuẩn — chỉ cần tăng lực hơi gió và không rung cổ!",
+        mouthStep: coach.trapFix,
+      };
+    }
+  }
+  if (id === "l" || id === "r") {
+    const swapped =
+      id === "l"
+        ? targetClean.replace(/^l/, "r")
+        : targetClean.replace(/^r/, "l");
+    if (swapped !== targetClean && heardClean === swapped) {
+      return {
+        errorKind: "consonant-sub",
+        diagnosisTag: "Lẫn đầu lưỡi /l/ ↔ /r/",
+        praise:
+          "Phần vần đằng sau rất rõ — chỉ cần chỉnh đúng đầu lưỡi ở đầu từ!",
+        mouthStep: coach.trapFix,
+      };
+    }
+  }
+  if (
+    id === "ng" &&
+    targetClean.endsWith("ng") &&
+    heardClean === targetClean.slice(0, -1)
+  ) {
+    return {
+      errorKind: "consonant-sub",
+      diagnosisTag: "Chưa đẩy hơi lên mũi (/ŋ/ → /n/)",
+      praise:
+        "Âm đầu và nguyên âm rất rõ — chỉ cần hạ nắp mũi để âm cuối vang nhẹ lên mũi!",
+      mouthStep: coach.trapFix,
+    };
+  }
+  if (phoneme.group === "monophthong" || phoneme.group === "diphthong") {
+    // Same consonant frame, different vowel core (e.g. sheep/ship, bad/bed, work/walk, pool/pull)
+    if (
+      targetClean.length >= 3 &&
+      heardClean.length >= 3 &&
+      targetClean[0] === heardClean[0] &&
+      targetClean[targetClean.length - 1] === heardClean[heardClean.length - 1]
+    ) {
+      return {
+        errorKind: "vowel-shift",
+        diagnosisTag: "Lệch độ dài / độ mở nguyên âm",
+        praise:
+          "Phụ âm đầu và phụ âm cuối đều rõ ràng — chỉ cần chỉnh lại khẩu hình nguyên âm ở giữa!",
+        mouthStep: coach.trapFix,
+      };
+    }
+  }
+  return null;
+}
+
 /**
  * Evaluates live SpeechRecognition alternatives for either a single target word
- * or a short shadowing sentence, returning encouraging, concrete mouth feedback
- * tailored to Vietnamese pronunciation traps.
+ * or a short shadowing sentence, returning structured 3-part encouraging mouth feedback
+ * (praise -> exact root-cause diagnosis -> concrete 10-second fix).
  */
 export function evaluateSpokenAttempt(
   phoneme: IpaPhoneme,
@@ -1137,7 +1407,13 @@ export function evaluateSpokenAttempt(
     return {
       status: "retry",
       heard: "",
+      targetWord: targetText,
+      errorKind: "quiet",
+      diagnosisTag: "Chưa bắt được tiếng rõ",
       headline: "Mây chưa nghe rõ tiếng — thử nói gần micro hơn chút nhé!",
+      praise:
+        "Không sao cả — chỉ cần đặt micro gần hơn một chút là Mây nghe ngay.",
+      mouthStep: `${coach.handCheck.label}: ${coach.handCheck.cue}`,
       guidance: `${coach.handCheck.label}: ${coach.handCheck.cue}`,
     };
   }
@@ -1150,6 +1426,8 @@ export function evaluateSpokenAttempt(
     let bestOverlap = 0;
     let bestFocusHits = 0;
     let bestAlt = heard;
+    let bestAltWords = new Set<string>();
+    let bestAltWordsNoApos = new Set<string>();
     for (const alt of cleanedAlts) {
       const tokens = alt.split(" ").filter(Boolean);
       const altWords = new Set(tokens);
@@ -1167,8 +1445,18 @@ export function evaluateSpokenAttempt(
         bestFocusHits = focusHits;
         bestOverlap = overlap;
         bestAlt = alt;
+        bestAltWords = altWords;
+        bestAltWordsNoApos = altWordsNoApos;
       }
     }
+    const missedFocus = coach.miniSentence.focusWords.filter(
+      (fw) =>
+        !sentenceTokenMatches(
+          normalizeSpeechToken(fw),
+          bestAltWords,
+          bestAltWordsNoApos,
+        ),
+    );
     const ratio = targetWords.length > 0 ? bestOverlap / targetWords.length : 0;
     if (
       ratio >= 0.65 ||
@@ -1177,14 +1465,33 @@ export function evaluateSpokenAttempt(
       return {
         status: "matched",
         heard: bestAlt,
+        targetWord: targetText,
+        errorKind: "exact",
+        diagnosisTag: `Nghe rõ ${bestOverlap}/${targetWords.length} từ`,
         headline: "Rất mượt rồi Gùa ơi! Nhịp câu và âm mục tiêu đều rõ!",
+        praise: `Mây nghe rõ ${bestOverlap}/${targetWords.length} từ (“${bestAlt}”) — nhịp nói tự nhiên, rất dễ hiểu!`,
+        mouthStep:
+          missedFocus.length > 0
+            ? `Nếu muốn hoàn hảo hơn nữa, nhấn nhẹ thêm từ “${missedFocus[0]}” ở lần đọc sau nhé.`
+            : `Giữ đúng cảm giác âm /${phoneme.symbol}/ này khi vào phòng thi Speaking VSTEP nhé!`,
         guidance: `Mây nghe rõ: “${bestAlt}”. Giữ nhịp tự nhiên này khi nói VSTEP nhé!`,
       };
     }
     return {
       status: "retry",
       heard: bestAlt,
+      targetWord: targetText,
+      errorKind: "stress-or-pace",
+      diagnosisTag: `Nghe rõ ${bestOverlap}/${targetWords.length} từ`,
       headline: `Mây nghe được “${bestAlt}” — mình chậm lại một chút nhé!`,
+      praise:
+        bestOverlap > 0
+          ? `Gùa đã đọc rõ ${bestOverlap}/${targetWords.length} từ trong câu — có nền nhịp tốt rồi!`
+          : "Gùa đã mạnh dạn đọc trọn câu rồi — chỉ cần chậm lại một nhịp là sáng giọng ngay!",
+      mouthStep:
+        missedFocus.length > 0
+          ? `Chú ý rõ âm /${phoneme.symbol}/ ở từ “${missedFocus.slice(0, 2).join("”, “")}” · ${coach.handCheck.cue}`
+          : `Nghe lại bản chậm 0.7x và nhớ mẹo: ${coach.handCheck.cue}`,
       guidance: `Nghe lại bản chậm 0.7x, chú ý các từ nổi bật màu hồng và nhớ mẹo: ${coach.handCheck.cue}`,
     };
   }
@@ -1213,14 +1520,63 @@ export function evaluateSpokenAttempt(
       return {
         status: "matched",
         heard: targetText,
+        targetWord: targetText,
+        errorKind: "exact",
+        diagnosisTag: "Rõ chuẩn âm mục tiêu",
         headline: `Chuẩn rồi! Mây nghe rõ từ “${targetText}”`,
+        praise: `Khẩu hình âm /${phoneme.symbol}/ và âm cuối của “${targetText}” rất rõ nét!`,
+        mouthStep:
+          "Giữ đúng cảm giác môi và lưỡi vừa rồi — thử ghép vào câu VSTEP ngắn ngay bên dưới để nhớ lâu nhé!",
         guidance:
           "Giữ đúng cảm giác môi và lưỡi vừa rồi nhé — Gùa có thể bấm “Đánh dấu đã vững” hoặc thử đọc câu ngắn bên dưới!",
       };
     }
   }
 
-  // Check if any recognized alternative matches a known Vietnamese confusion trap
+  // 1) Check final-consonant / ending drop across ANY example word (e.g. health -> hell, worked -> work)
+  for (const alt of cleanedAlts) {
+    const firstWord = alt.split(" ")[0] ?? "";
+    const dropped = detectDroppedEnding(targetClean, firstWord);
+    if (dropped) {
+      return {
+        status: "trap",
+        heard: firstWord,
+        targetWord: targetText,
+        errorKind: "final-drop",
+        diagnosisTag: `Rớt ${dropped.label}`,
+        headline: `Gần được rồi! Gùa hơi rớt ${dropped.label} nên nghe thành “${firstWord}”`,
+        praise: `Phần đầu từ “${targetText}” đã đọc rất rõ ràng!`,
+        mouthStep: dropped.cue,
+        guidance: dropped.cue,
+      };
+    }
+  }
+
+  // 2) Check dynamic Vietnamese L1 substitution across all 4 example words (sharp phoneme-level diagnosis)
+  for (const alt of cleanedAlts) {
+    const firstWord = alt.split(" ")[0] ?? "";
+    const sub = detectDynamicSubstitution(
+      phoneme,
+      targetClean,
+      firstWord,
+      coach,
+    );
+    if (sub) {
+      return {
+        status: "trap",
+        heard: firstWord,
+        targetWord: targetText,
+        errorKind: sub.errorKind,
+        diagnosisTag: sub.diagnosisTag,
+        headline: `Gần được rồi! Mây nghe hơi giống “${firstWord}”`,
+        praise: sub.praise,
+        mouthStep: sub.mouthStep,
+        guidance: sub.mouthStep,
+      };
+    }
+  }
+
+  // 3) Check explicit Vietnamese confusion traps for this phoneme (catches irregular vowel & consonant twins)
   const trapSet = new Set(
     coach.confusionTraps.map((t) => normalizeSpeechToken(t)),
   );
@@ -1228,10 +1584,20 @@ export function evaluateSpokenAttempt(
     const tokens = alt.split(" ");
     const hitTrap = tokens.find((tok) => trapSet.has(tok));
     if (hitTrap) {
+      const kind: FeedbackErrorKind =
+        phoneme.group === "consonant" ? "consonant-sub" : "vowel-shift";
       return {
         status: "trap",
         heard: hitTrap,
+        targetWord: targetText,
+        errorKind: kind,
+        diagnosisTag:
+          kind === "vowel-shift"
+            ? "Lệch độ dài / độ mở nguyên âm"
+            : `Nhầm sang âm gần giống (“${hitTrap}”)`,
         headline: `Gần được rồi! Mây nghe hơi giống “${hitTrap}”`,
+        praise: `Nhịp và phần còn lại của từ đã ổn — chỉ cần chỉnh nhẹ âm /${phoneme.symbol}/ thôi!`,
+        mouthStep: coach.trapFix,
         guidance: coach.trapFix,
       };
     }
@@ -1240,7 +1606,13 @@ export function evaluateSpokenAttempt(
   return {
     status: "retry",
     heard,
+    targetWord: targetText,
+    errorKind: phoneme.group === "consonant" ? "consonant-sub" : "vowel-shift",
+    diagnosisTag: "Cần chỉnh nhẹ khẩu hình",
     headline: `Mây nghe thành “${heard}” — thử lại chậm hơn một nhịp nhé!`,
+    praise:
+      "Gùa đã bật giọng rất tự tin — thử chậm lại nửa giây theo sơ đồ miệng nhé!",
+    mouthStep: `${coach.handCheck.label}: ${coach.handCheck.cue}`,
     guidance: `${coach.handCheck.label}: ${coach.handCheck.cue}`,
   };
 }
@@ -1400,7 +1772,13 @@ export function evaluateMinimalPairSpeech(
     return {
       status: "retry",
       heard: "",
+      targetWord: targetItem.word,
+      errorKind: "quiet",
+      diagnosisTag: "Chưa bắt được tiếng rõ",
       headline: "Mây chưa nghe rõ tiếng — Gùa đọc lại gần micro hơn chút nhé!",
+      praise:
+        "Không sao đâu — đặt micro gần hơn một chút rồi đọc rõ 1 nhịp nhé.",
+      mouthStep: group.difference,
       guidance: group.difference,
     };
   }
@@ -1418,7 +1796,12 @@ export function evaluateMinimalPairSpeech(
       return {
         status: "matched",
         heard: targetItem.word,
+        targetWord: targetItem.word,
+        errorKind: "exact",
+        diagnosisTag: "Phân biệt chuẩn cặp âm",
         headline: `Chuẩn rồi! Mây nghe đúng “${targetItem.word}” (${targetItem.ipa}), không hề lẫn sang “${twinItem.word}”!`,
+        praise: `Miệng Gùa tách rất rõ “${targetItem.word}” khỏi từ đối diện “${twinItem.word}”!`,
+        mouthStep: `Thử đổi sang nói “${twinItem.word}” ngay bên cạnh để cảm nhận rõ 2 khẩu hình đối lập nhé!`,
         guidance: `Giữ đúng cảm giác miệng vừa rồi — thử đổi sang nói “${twinItem.word}” để cảm nhận rõ 2 khẩu hình khác nhau nhé!`,
       };
     }
@@ -1437,7 +1820,12 @@ export function evaluateMinimalPairSpeech(
       return {
         status: "trap",
         heard: twinItem.word,
+        targetWord: targetItem.word,
+        errorKind: "consonant-sub",
+        diagnosisTag: `Đang lẫn sang “${twinItem.word}”`,
         headline: `Gần được rồi! Mây đang nghe hơi giống từ đối diện “${twinItem.word}” (${twinItem.ipa})`,
+        praise: `Rất dễ sửa vì Gùa chỉ lệch đúng 1 chi tiết giữa “${targetItem.word}” và “${twinItem.word}” thôi!`,
+        mouthStep: `${group.difference} Bấm “Nghe cặp” 1 lần rồi đọc lại “${targetItem.word}” nhé!`,
         guidance: `${group.difference} Thử nghe lại cặp này một lần rồi nói lại “${targetItem.word}” nhé!`,
       };
     }
@@ -1446,7 +1834,13 @@ export function evaluateMinimalPairSpeech(
   return {
     status: "retry",
     heard,
+    targetWord: targetItem.word,
+    errorKind: "consonant-sub",
+    diagnosisTag: "Cần chỉnh nhẹ khẩu hình",
     headline: `Mây nghe thành “${heard}” — thử chậm lại một nhịp rồi nói “${targetItem.word}” nhé!`,
+    praise:
+      "Gùa đã đọc rõ tiếng — giờ bấm “Nghe cặp” để bắt lại khẩu hình chuẩn nhé.",
+    mouthStep: group.difference,
     guidance: group.difference,
   };
 }
@@ -1460,12 +1854,18 @@ export type SentenceSpeechReview = {
   totalCount: number;
   headline: string;
   guidance: string;
+  /** Words where the learner pronounced the base stem but dropped `-s/-es/-ed` or final consonant. */
+  droppedEndingWords: string[];
+  /** Warm specific strength summary for anti-discouraging coaching. */
+  strengthNote: string;
+  /** 1–2 concrete prioritized tips based on what actually went missing in this sentence. */
+  fixChecklist: string[];
 };
 
 /**
  * Evaluates a live spoken reading of any custom VSTEP sentence on Tab 3,
- * highlighting every word Mây already heard clearly and singling out up to 3
- * gentle focus words to slow down on.
+ * highlighting every word Mây already heard clearly, detecting dropped endings,
+ * and returning warm, actionable teacher-style coaching.
  */
 export function evaluateCustomSentenceSpeech(
   tokens: readonly ResolvedPronunciationToken[],
@@ -1489,11 +1889,18 @@ export function evaluateCustomSentenceSpeech(
         "Mây chưa nghe rõ tiếng — Gùa bấm nút và đọc thong thả từng cụm 3–4 từ nhé!",
       guidance:
         "Không cần đọc nhanh: chỉ cần rõ từng âm hồng nổi bật là bài nói đã nghe rất tự tin rồi.",
+      droppedEndingWords: [],
+      strengthNote:
+        "Micro đã sẵn sàng — đặt gần miệng hơn chút rồi thử lại nhé!",
+      fixChecklist: [
+        "Bấm “Đọc tách từng từ” 1 lượt trước để miệng quen nhịp từng từ rồi mới đọc cả câu.",
+      ],
     };
   }
 
   let bestMatched: number[] = [];
   let bestAlt = heard;
+  let bestAltWords = new Set<string>();
   for (const alt of cleanedAlts) {
     const altWords = new Set(
       alt
@@ -1517,6 +1924,7 @@ export function evaluateCustomSentenceSpeech(
     if (matchedIdx.length > bestMatched.length) {
       bestMatched = matchedIdx;
       bestAlt = alt;
+      bestAltWords = altWords;
     }
   }
 
@@ -1524,14 +1932,60 @@ export function evaluateCustomSentenceSpeech(
   const missedTokens = tokens.filter(
     (tok, idx) => /[A-Za-z]/.test(tok.clean) && !matchedSet.has(idx),
   );
-  // Prioritize tricky Vietnamese phonemes when picking up to 3 gentle focus words
+
+  // Detect specifically which missed words were spoken without their final consonant / -s / -ed ending
+  const droppedEndingWords: string[] = [];
+  for (const tok of missedTokens) {
+    const clean = normalizeSpeechToken(tok.clean);
+    const matchedDrop = [...bestAltWords].some((heardWord) =>
+      Boolean(detectDroppedEnding(clean, heardWord)),
+    );
+    if (matchedDrop && !droppedEndingWords.includes(tok.clean)) {
+      droppedEndingWords.push(tok.clean);
+    }
+  }
+
   const prioritizedMissed = [...missedTokens]
-    .sort(
-      (a, b) =>
+    .sort((a, b) => {
+      const aDrop = Number(droppedEndingWords.includes(a.clean));
+      const bDrop = Number(droppedEndingWords.includes(b.clean));
+      if (aDrop !== bDrop) return bDrop - aDrop;
+      return (
         Number(b.phonemes.some((p) => p.trickyForVi)) -
-        Number(a.phonemes.some((p) => p.trickyForVi)),
-    )
+        Number(a.phonemes.some((p) => p.trickyForVi))
+      );
+    })
     .slice(0, 3);
+
+  const heardLongWords = tokens
+    .filter((tok, idx) => matchedSet.has(idx) && tok.clean.length >= 6)
+    .map((tok) => tok.clean);
+
+  const strengthNote =
+    heardLongWords.length > 0
+      ? `Làm tốt: Đọc rõ ${bestMatched.length}/${spokenTokens.length} từ — nổi bật ở từ dài “${heardLongWords.slice(0, 2).join("”, “")}”!`
+      : bestMatched.length > 0
+        ? `Làm tốt: Mây đã nghe rõ ${bestMatched.length}/${spokenTokens.length} từ trong câu!`
+        : "Làm tốt: Gùa đã mạnh dạn đọc trọn câu — chỉ cần giảm nhẹ tốc độ là giọng sáng lên ngay!";
+
+  const fixChecklist: string[] = [];
+  if (droppedEndingWords.length > 0) {
+    fixChecklist.push(
+      `Giữ rõ âm cuối (-s/-ed/phụ âm cuối) ở: ${droppedEndingWords.slice(0, 3).join(", ")}.`,
+    );
+  }
+  const missedTrickyNames = [
+    ...new Set(
+      prioritizedMissed
+        .flatMap((t) => t.phonemes.filter((p) => p.trickyForVi))
+        .map((p) => `/${p.symbol}/`),
+    ),
+  ].slice(0, 3);
+  if (missedTrickyNames.length > 0) {
+    fixChecklist.push(
+      `Chậm lại nửa giây ở nhóm âm khó: ${missedTrickyNames.join(", ")} (chạm thẻ từ bên dưới để nghe mẫu).`,
+    );
+  }
 
   const ratio =
     spokenTokens.length > 0 ? bestMatched.length / spokenTokens.length : 0;
@@ -1548,6 +2002,9 @@ export function evaluateCustomSentenceSpeech(
         prioritizedMissed.length > 0
           ? `Chỉ cần chạm nhẹ lại ${prioritizedMissed.length} từ bên dưới nữa là câu nói sẽ mượt 100% luôn.`
           : "Cả câu rõ ràng và tự nhiên lắm — Gùa có thể áp dụng thẳng nhịp này vào bài Speaking VSTEP!",
+      droppedEndingWords,
+      strengthNote,
+      fixChecklist,
     };
   }
 
@@ -1561,6 +2018,9 @@ export function evaluateCustomSentenceSpeech(
     headline: `Khởi đầu tốt lắm! Mây đã nghe rõ ${bestMatched.length}/${spokenTokens.length} từ.`,
     guidance:
       "Đừng đọc vội cả câu dài — bấm nghe chậm 0.75x rồi luyện riêng từng từ gợi ý bên dưới, lần sau sẽ sáng giọng hơn hẳn nhé!",
+    droppedEndingWords,
+    strengthNote,
+    fixChecklist,
   };
 }
 
@@ -2196,7 +2656,12 @@ export function evaluateTrapWordSpeech(
     return {
       status: "retry",
       heard: "",
+      targetWord: item.word,
+      errorKind: "quiet",
+      diagnosisTag: "Chưa bắt được tiếng rõ",
       headline: "Mây chưa nghe rõ tiếng — Gùa nói lại gần micro hơn chút nhé!",
+      praise: "Đặt micro gần hơn một chút rồi đọc theo nhịp chậm nhé.",
+      mouthStep: item.rightCue,
       guidance: item.rightCue,
     };
   }
@@ -2215,7 +2680,12 @@ export function evaluateTrapWordSpeech(
       return {
         status: "matched",
         heard: item.word,
+        targetWord: item.word,
+        errorKind: "exact",
+        diagnosisTag: "Vượt qua bẫy mặt chữ",
         headline: `Chuẩn lắm Gùa ơi! Mây nghe đúng “${item.word}” (${item.ipa})!`,
+        praise: `Gùa đã đọc đúng nhịp ${item.rhythm} và né gọn bẫy mặt chữ của “${item.word}”!`,
+        mouthStep: `Từ bẫy “${item.word}” đã được tự đánh dấu “Đã nhớ” — dùng tự tin khi nói VSTEP nhé!`,
         guidance: `Tuyệt vời — từ bẫy “${item.word}” giờ không còn làm khó Gùa nữa rồi!`,
       };
     }
@@ -2223,8 +2693,131 @@ export function evaluateTrapWordSpeech(
   return {
     status: "retry",
     heard,
+    targetWord: item.word,
+    errorKind: item.kind === "stress" ? "stress-or-pace" : "consonant-sub",
+    diagnosisTag:
+      item.kind === "silent"
+        ? "Cẩn thận âm câm"
+        : item.kind === "swallow"
+          ? "Chú ý nuốt gọn âm tiết"
+          : "Chỉnh đúng trọng âm",
     headline: `Gần được rồi! Mây nghe thành “${heard}”`,
+    praise:
+      "Gùa đã đọc rất rõ tiếng — chỉ cần sửa nhẹ đúng điểm bẫy của từ này!",
+    mouthStep: `${item.rightCue} (nhịp ${item.rhythm}).`,
     guidance: `${item.rightCue}. Bấm nghe lại 0.75x rồi thử đọc lại theo nhịp ${item.rhythm} nhé!`,
+  };
+}
+
+export type SessionPracticeEvent = {
+  label: string;
+  ok: boolean;
+  errorKind?: FeedbackErrorKind;
+  soundId?: string;
+};
+
+export type SessionCoachReport = {
+  totalAttempts: number;
+  clearCount: number;
+  headline: string;
+  strengths: string[];
+  focusAdvice: string[];
+  nextAction: {
+    label: string;
+    tab: "chart" | "pairs" | "transcribe";
+    soundId?: string;
+  };
+};
+
+/**
+ * Synthesizes a warm, specific Vietnamese pronunciation teacher report from
+ * the learner's real spoken/listening attempts during the current `/ipa` session.
+ */
+export function buildSessionCoachReport(
+  events: readonly SessionPracticeEvent[],
+): SessionCoachReport | null {
+  if (events.length < 2) return null;
+  const totalAttempts = events.length;
+  const clearEvents = events.filter((e) => e.ok);
+  const clearCount = clearEvents.length;
+  const ratio = clearCount / totalAttempts;
+
+  const strengths = [...new Set(clearEvents.map((e) => e.label))].slice(0, 4);
+  const errorCounts: Partial<Record<FeedbackErrorKind, number>> = {};
+  const missedSoundIds: string[] = [];
+  for (const ev of events) {
+    if (!ev.ok) {
+      if (
+        ev.errorKind &&
+        ev.errorKind !== "exact" &&
+        ev.errorKind !== "quiet"
+      ) {
+        errorCounts[ev.errorKind] = (errorCounts[ev.errorKind] ?? 0) + 1;
+      }
+      if (ev.soundId && !missedSoundIds.includes(ev.soundId)) {
+        missedSoundIds.push(ev.soundId);
+      }
+    }
+  }
+
+  const focusAdvice: string[] = [];
+  if ((errorCounts["final-drop"] ?? 0) >= 1) {
+    focusAdvice.push(
+      `Có ${errorCounts["final-drop"]} lượt hơi rớt âm cuối (-s/-ed/phụ âm chốt) — khi nói VSTEP hãy chậm lại nửa nhịp ở cuối từ nhé!`,
+    );
+  }
+  if ((errorCounts["consonant-sub"] ?? 0) >= 1) {
+    focusAdvice.push(
+      "Chú ý thêm vị trí đặt đầu lưỡi / chu môi ở các phụ âm gió — thử bấm “Nghe sai → chuẩn” để tai phân biệt rõ trước khi nói.",
+    );
+  }
+  if ((errorCounts["vowel-shift"] ?? 0) >= 1) {
+    focusAdvice.push(
+      "Có lượt nguyên âm dài/ngắn hơi gần nhau — nhìn gương kiểm tra độ căng khoé môi hoặc độ hạ cằm sẽ tách rõ ngay.",
+    );
+  }
+  if ((errorCounts["stress-or-pace"] ?? 0) >= 1) {
+    focusAdvice.push(
+      "Khi đọc câu dài hoặc từ nhiều âm tiết, đọc tách chậm từng cụm 3–4 từ rồi mới tăng nhịp sẽ rõ ràng hơn nhiều.",
+    );
+  }
+  if (focusAdvice.length === 0) {
+    focusAdvice.push(
+      "Khẩu hình và độ rõ trong phiên này rất ổn định — Gùa đã sẵn sàng ghép vào câu nói VSTEP dài hơn ở Tab 3!",
+    );
+  }
+
+  const headline =
+    ratio >= 0.75
+      ? `Phiên luyện cực kỳ tự tin! Gùa đạt rõ chuẩn ${clearCount}/${totalAttempts} lượt.`
+      : ratio >= 0.45
+        ? `Tiến bộ rõ rệt! Gùa đã làm chủ ${clearCount}/${totalAttempts} lượt và tìm ra đúng điểm cần chỉnh.`
+        : `Khởi động rất dũng cảm (${totalAttempts} lượt luyện)! Miệng đang quen dần khẩu hình mới rồi đó.`;
+
+  const nextAction: SessionCoachReport["nextAction"] =
+    missedSoundIds.length > 0
+      ? {
+          label: "Ôn lại âm vừa vấp trên Tab 1",
+          tab: "chart",
+          soundId: missedSoundIds[0],
+        }
+      : (errorCounts["final-drop"] ?? 0) >= 1
+        ? {
+            label: "Luyện phản xạ đuôi -s/-ed ở Tab 2",
+            tab: "pairs",
+          }
+        : {
+            label: "Ghép nói câu VSTEP ở Tab 3",
+            tab: "transcribe",
+          };
+
+  return {
+    totalAttempts,
+    clearCount,
+    headline,
+    strengths,
+    focusAdvice: focusAdvice.slice(0, 2),
+    nextAction,
   };
 }
 
