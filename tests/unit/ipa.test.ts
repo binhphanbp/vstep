@@ -18,9 +18,11 @@ import {
   vocabularyMatchingPhoneme,
 } from "../../src/lib/ipa";
 import {
+  ENDING_QUIZ_BANK,
   IPA_ROADMAP_STAGES,
   QUICK_DIAGNOSTIC_ITEMS,
   VSTEP_ENDING_RULES,
+  VSTEP_MISPRONOUNCED_WORDS,
   WRONG_VS_RIGHT_CONTRASTS,
   allCoachIdsValid,
   computeRoadmapProgress,
@@ -29,9 +31,12 @@ import {
   evaluateCustomSentenceSpeech,
   evaluateMinimalPairSpeech,
   evaluateSpokenAttempt,
+  evaluateTrapWordSpeech,
+  formatStressPattern,
   getPhonemeCoach,
   getWrongVsRightContrast,
   pickDailyWarmup,
+  pickEndingQuizRound,
   plainSoundFeel,
   summarizeQuickDiagnostic,
 } from "../../src/lib/ipa-coach";
@@ -444,6 +449,40 @@ describe("44-phoneme British IPA dataset and helpers", () => {
       stressedIndex: 1,
     });
     expect(detectPrimaryStressSyllable("/ɡɪvz/")).toBeNull();
+    expect(formatStressPattern(2, 1)).toBe("● ·");
+    expect(formatStressPattern(3, 2)).toBe("· ● ·");
+
+    // 20 classic VSTEP mispronounced words dataset & speech evaluation
+    expect(VSTEP_MISPRONOUNCED_WORDS).toHaveLength(20);
+    expect(
+      new Set(VSTEP_MISPRONOUNCED_WORDS.map((w) => w.word.toLowerCase())).size,
+    ).toBe(20);
+    for (const trap of VSTEP_MISPRONOUNCED_WORDS) {
+      expect(
+        findIpaById(trap.focusPhonemeId),
+        `trap focus ${trap.word}`,
+      ).toBeDefined();
+      expect(trap.ipa.startsWith("/")).toBe(true);
+      expect(trap.wrongHabit.length).toBeGreaterThan(5);
+      expect(trap.rightCue.length).toBeGreaterThan(10);
+    }
+    const clothesTrap = VSTEP_MISPRONOUNCED_WORDS.find(
+      (w) => w.word === "clothes",
+    )!;
+    expect(evaluateTrapWordSpeech(clothesTrap, ["close"]).status).toBe(
+      "matched",
+    );
+    expect(evaluateTrapWordSpeech(clothesTrap, ["cloud"]).status).toBe("retry");
+
+    // 30-second -s/-es & -ed reflex quiz bank & balanced 5-word rounds
+    expect(ENDING_QUIZ_BANK["s-es"].length).toBeGreaterThanOrEqual(5);
+    expect(ENDING_QUIZ_BANK.ed.length).toBeGreaterThanOrEqual(5);
+    const sRound = pickEndingQuizRound("s-es", 0);
+    const edRound = pickEndingQuizRound("ed", 0);
+    expect(sRound).toHaveLength(5);
+    expect(edRound).toHaveLength(5);
+    expect(new Set(sRound.map((i) => i.answer)).size).toBe(3);
+    expect(new Set(edRound.map((i) => i.answer)).size).toBe(3);
 
     const fSound = findIpaById("f")!;
     expect(

@@ -31,10 +31,19 @@ test("44 IPA tiles, mouth cross-section states, tricky filter, and counterpart j
   await expect(
     page.getByRole("button", { name: /Nghe sai → chuẩn/ }),
   ).toBeVisible();
+  await page.getByRole("button", { name: /Nghe sai → chuẩn/ }).click();
+  await expect(page.locator(".ipa-contrast-tip")).toContainText("sin");
+  await expect(page.locator(".ipa-step-rhythm")).toBeVisible();
   await page.getByRole("button", { name: "Đọc nhại 4 từ" }).click();
   await expect(page.locator(".ipa-echo-cue")).toBeVisible();
   await page.getByRole("button", { name: "Dừng đọc nhại" }).click();
   await expect(page.locator(".ipa-echo-cue")).toHaveCount(0);
+
+  // Calm Focus Mode hides the 44-tile chart and restores cleanly
+  await page.getByRole("button", { name: "Tập trung 1 âm" }).click();
+  await expect(page.locator(".ipa-chart-col")).toHaveCount(0);
+  await page.getByRole("button", { name: "Hiện lại bảng 44 âm" }).click();
+  await expect(page.locator(".ipa-tile")).toHaveCount(44);
 
   // Switch to nasal /ŋ/ (sing): nasal airflow & vibrating throat
   await page.getByRole("button", { name: /Âm \/ŋ\// }).click();
@@ -92,6 +101,10 @@ test("44 IPA tiles, mouth cross-section states, tricky filter, and counterpart j
   await page.getByRole("button", { name: /Luyện ngay .* âm ưu tiên/ }).click();
   await expect(page.locator(".ipa-warmup-banner")).toBeVisible();
   await page.getByRole("button", { name: "Thoát lượt" }).click();
+  // Diagnostic weak sounds persist across reload as the personal priority bar
+  await expect(page.locator(".ipa-focus-memory-bar")).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".ipa-focus-memory-bar")).toBeVisible();
 
   await page.getByRole("button", { name: /Luyện nhanh 3 âm hôm nay/ }).click();
   await expect(page.locator(".ipa-warmup-chip")).toHaveCount(3);
@@ -139,12 +152,24 @@ test("minimal pairs studio supports listening quiz and jumping back to a sound m
     "Hoàn thành lượt 5 câu",
   );
 
-  // 60-second VSTEP -s/-es & -ed mastery kit on Tab 2
+  // 60-second VSTEP -s/-es & -ed mastery kit + 30-second 5-word reflex quiz on Tab 2
   await expect(page.locator(".ipa-endings-card")).toContainText(
     "Đuôi -s / -es",
   );
   await page.getByRole("button", { name: "Đuôi -ed" }).click();
   await expect(page.locator(".ipa-endings-card")).toContainText("worked");
+  await page.getByRole("button", { name: "Thử phản xạ 5 từ" }).click();
+  await expect(page.locator(".ipa-ending-quiz")).toContainText("Từ 1/5");
+  for (let i = 0; i < 5; i++) {
+    await page.locator(".ipa-ending-choice").first().click();
+    await page
+      .getByRole("button", { name: i === 4 ? "Xem kết quả" : "Từ tiếp theo" })
+      .click();
+  }
+  await expect(page.locator(".ipa-ending-quiz")).toContainText(
+    "Xong lượt phản xạ 5 từ",
+  );
+  await page.getByRole("button", { name: "Đóng bài phản xạ" }).click();
 
   // Jump straight to the /θ/ mouth model on Tab 1
   await page.getByRole("button", { name: "Khẩu hình /θ/" }).click();
@@ -415,4 +440,20 @@ test("mastered progress persists across reload, phase scrubbing works, and sente
   await expect(
     page.locator(".ipa-token-card").filter({ hasText: "enjoy" }),
   ).toContainText("Nhấn âm 2");
+
+  // 20 classic VSTEP mispronounced words (silent letters / swallowed syllables / stress traps)
+  await expect(page.locator(".ipa-traps-card")).toBeVisible();
+  await page.getByRole("button", { name: "Nuốt âm tiết (7)" }).click();
+  await expect(page.locator(".ipa-trap-item")).toHaveCount(7);
+  await expect(
+    page.locator(".ipa-trap-item").filter({ hasText: "comfortable" }),
+  ).toContainText("/ˈkʌmftəbl/");
+  await page
+    .locator(".ipa-trap-item")
+    .filter({ hasText: "comfortable" })
+    .getByRole("button", { name: "Đánh dấu nhớ" })
+    .click();
+  await expect(page.locator(".ipa-traps-card")).toContainText(
+    "Đã luyện 1/20 từ",
+  );
 });

@@ -579,7 +579,7 @@ export function IpaMouthSvg({ phoneme, progress, playing }: Props) {
         >
           {/* Top-left callout cleanly outside head contour */}
           <text x="14" y="25" fontSize="10.8" fill="#5e4d57">
-            Gờ lợi &amp; Răng cửa
+            Chân răng trên
           </text>
           <path
             d="M 76 30 L 128 86"
@@ -619,7 +619,7 @@ export function IpaMouthSvg({ phoneme, progress, playing }: Props) {
             strokeWidth="1"
           />
           <text x="336" y="81">
-            Ngạc cứng
+            Vòm miệng
           </text>
 
           <line
@@ -631,7 +631,7 @@ export function IpaMouthSvg({ phoneme, progress, playing }: Props) {
             strokeWidth="1.1"
           />
           <text x="336" y="115" fill={mouth.velumOpen ? "#9e2e60" : "#5c4c56"}>
-            Ngạc mềm
+            Nắp chắn mũi
           </text>
 
           <line
@@ -643,7 +643,7 @@ export function IpaMouthSvg({ phoneme, progress, playing }: Props) {
             strokeWidth="1"
           />
           <text x="336" y="151">
-            Thân lưỡi
+            Lưỡi
           </text>
 
           <line
@@ -655,7 +655,7 @@ export function IpaMouthSvg({ phoneme, progress, playing }: Props) {
             strokeWidth="1.1"
           />
           <text x="336" y="210" fill={voiced ? "#9e2e60" : "#5c4c56"}>
-            Dây thanh
+            Cổ họng
           </text>
         </g>
 

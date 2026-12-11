@@ -1,5 +1,6 @@
 import {
   IPA_PHONEMES,
+  MINIMAL_PAIRS,
   TRICKY_VI_PHONEMES,
   type IpaPhoneme,
   type MinimalPairGroup,
@@ -1940,4 +1941,475 @@ export function detectPrimaryStressSyllable(
   const beforeCount = (beforeStress.match(VOWEL_NUCLEUS_RE) ?? []).length;
   const stressedIndex = Math.min(syllableCount, beforeCount + 1);
   return { syllableCount, stressedIndex };
+}
+
+/**
+ * Formats a visual stress beat string (e.g. `● ·` for 2-syllable word stressed on 1st,
+ * `· ● ·` for 3-syllable word stressed on 2nd) so weak learners feel word rhythm instantly.
+ */
+export function formatStressPattern(
+  syllableCount: number,
+  stressedIndex: number,
+): string {
+  if (syllableCount < 2) return "●";
+  return Array.from({ length: syllableCount }, (_, idx) =>
+    idx + 1 === stressedIndex ? "●" : "·",
+  ).join(" ");
+}
+
+export type TrapWordKind = "silent" | "swallow" | "stress";
+
+export type VstepTrapWord = {
+  word: string;
+  ipa: string;
+  rhythm: string;
+  meaning: string;
+  kind: TrapWordKind;
+  wrongHabit: string;
+  rightCue: string;
+  focusPhonemeId: string;
+  /** Optional accepted homophones in browser SpeechRecognition. */
+  accepted?: readonly string[];
+};
+
+/**
+ * 20 high-frequency VSTEP & everyday English words Vietnamese learners most often
+ * mispronounce due to silent letters, swallowed syllables, or shifted stress.
+ */
+export const VSTEP_MISPRONOUNCED_WORDS: readonly VstepTrapWord[] = [
+  // ── Âm câm (7 từ) ──
+  {
+    word: "Wednesday",
+    ipa: "/ˈwenzdeɪ/",
+    rhythm: "● ·",
+    meaning: "thứ Tư",
+    kind: "silent",
+    wrongHabit: "Wét-nét-đây (3 nhịp, bật chữ d)",
+    rightCue: "Câm chữ d — đọc gọn 2 nhịp: WENZ-đây",
+    focusPhonemeId: "z",
+  },
+  {
+    word: "island",
+    ipa: "/ˈaɪlənd/",
+    rhythm: "● ·",
+    meaning: "hòn đảo",
+    kind: "silent",
+    wrongHabit: "Ai-xơ-lần (đọc bật chữ s)",
+    rightCue: "Câm chữ s — đọc mượt 2 nhịp: AI-lần",
+    focusPhonemeId: "ai",
+  },
+  {
+    word: "clothes",
+    ipa: "/kləʊðz/",
+    rhythm: "●",
+    meaning: "quần áo",
+    kind: "silent",
+    wrongHabit: "Cờ-lâu-dít (tách thành 2 âm tiết)",
+    rightCue: "Chỉ 1 âm tiết gọn — lướt mềm /kləʊðz/ (hoặc /kləʊz/)",
+    focusPhonemeId: "th-voiced",
+    accepted: ["close"],
+  },
+  {
+    word: "receipt",
+    ipa: "/rɪˈsiːt/",
+    rhythm: "· ●",
+    meaning: "hóa đơn",
+    kind: "silent",
+    wrongHabit: "Rì-xíp (đọc chữ p ở cuối)",
+    rightCue: "Câm chữ p — nhấn âm 2 dài /iː/: rì-XÍT",
+    focusPhonemeId: "i-long",
+  },
+  {
+    word: "salmon",
+    ipa: "/ˈsæmən/",
+    rhythm: "● ·",
+    meaning: "cá hồi",
+    kind: "silent",
+    wrongHabit: "San-mần (đọc rõ chữ l)",
+    rightCue: "Câm chữ l — mở hàm e bẹt: XÁM-ần",
+    focusPhonemeId: "ae",
+  },
+  {
+    word: "often",
+    ipa: "/ˈɒfn/",
+    rhythm: "● ·",
+    meaning: "thường xuyên",
+    kind: "silent",
+    wrongHabit: "Ọp-tần (bật t cứng quá mức)",
+    rightCue: "Anh-Anh lướt êm câm nhẹ t: ÓF-ần",
+    focusPhonemeId: "o-short",
+  },
+  {
+    word: "colleague",
+    ipa: "/ˈkɒliːɡ/",
+    rhythm: "● ·",
+    meaning: "đồng nghiệp",
+    kind: "silent",
+    wrongHabit: "Cơ-lít / lẫn sang college (đại học)",
+    rightCue: "Nhấn âm 1, đuôi dài /iːɡ/: KÓ-liig",
+    focusPhonemeId: "i-long",
+  },
+
+  // ── Nuốt âm tiết (7 từ) ──
+  {
+    word: "comfortable",
+    ipa: "/ˈkʌmftəbl/",
+    rhythm: "● · ·",
+    meaning: "thoải mái",
+    kind: "swallow",
+    wrongHabit: "Căm-pho-tây-bồ (4 nhịp rời rạc)",
+    rightCue: "Gọn 3 nhịp (lướt bỏ -or-): CĂMF-tơ-bồ",
+    focusPhonemeId: "uh",
+  },
+  {
+    word: "vegetable",
+    ipa: "/ˈvedʒtəbl/",
+    rhythm: "● · ·",
+    meaning: "rau củ",
+    kind: "swallow",
+    wrongHabit: "Ve-ghê-tây-bồ (4 nhịp sai âm g)",
+    rightCue: "Chỉ 3 nhịp, chu môi rung /dʒ/: VÉJ-tơ-bồ",
+    focusPhonemeId: "dzh",
+  },
+  {
+    word: "chocolate",
+    ipa: "/ˈtʃɒklət/",
+    rhythm: "● ·",
+    meaning: "sô-cô-la",
+    kind: "swallow",
+    wrongHabit: "Chô-cô-lết (3 nhịp đều nhau)",
+    rightCue: "Gọn 2 nhịp (bỏ o giữa): CHÓK-lợt",
+    focusPhonemeId: "tsh",
+  },
+  {
+    word: "restaurant",
+    ipa: "/ˈrestrɒnt/",
+    rhythm: "● ·",
+    meaning: "nhà hàng",
+    kind: "swallow",
+    wrongHabit: "Rét-to-rần (3 nhịp đọc rời)",
+    rightCue: "Gọn 2 nhịp (lướt bỏ -au-): RÉST-rọnt",
+    focusPhonemeId: "r",
+  },
+  {
+    word: "interesting",
+    ipa: "/ˈɪntrəstɪŋ/",
+    rhythm: "● · ·",
+    meaning: "thú vị",
+    kind: "swallow",
+    wrongHabit: "In-tơ-rét-ting (4 nhịp, nhấn sai âm 3)",
+    rightCue: "Nhấn âm 1, gọn 3 nhịp: ÍN-trớt-tinh",
+    focusPhonemeId: "i-short",
+  },
+  {
+    word: "different",
+    ipa: "/ˈdɪfrənt/",
+    rhythm: "● ·",
+    meaning: "khác biệt",
+    kind: "swallow",
+    wrongHabit: "Đíp-phơ-rần (3 nhịp đều)",
+    rightCue: "Gọn 2 nhịp (lướt nhẹ âm giữa): ĐÍF-rần",
+    focusPhonemeId: "f",
+  },
+  {
+    word: "usually",
+    ipa: "/ˈjuːʒuəli/",
+    rhythm: "● · ·",
+    meaning: "thường thường",
+    kind: "swallow",
+    wrongHabit: "Du-sồ-ly (đọc thành /s/ thay vì /ʒ/)",
+    rightCue: "Nhấn âm 1, giữa từ chu môi rung cổ /ʒ/: DÚ-zhu-ə-li",
+    focusPhonemeId: "zh",
+  },
+
+  // ── Sai trọng âm & âm lạ (6 từ) ──
+  {
+    word: "environment",
+    ipa: "/ɪnˈvaɪrənmənt/",
+    rhythm: "· ● · ·",
+    meaning: "môi trường",
+    kind: "stress",
+    wrongHabit: "En-vi-ron-mần (quên chữ n giữa)",
+    rightCue: "Nhấn âm 2 /vaɪ/, giữ n nhẹ: in-VAI-rần-mần",
+    focusPhonemeId: "ai",
+  },
+  {
+    word: "pronunciation",
+    ipa: "/prəˌnʌnsiˈeɪʃn/",
+    rhythm: "· · · ● ·",
+    meaning: "phát âm",
+    kind: "stress",
+    wrongHabit: "Pờ-rô-nao-xi-ây-sần (đọc thành /aʊ/)",
+    rightCue: "Giữa từ là /nʌn/ (KHÔNG phải noun), nhấn âm 4 /eɪ/",
+    focusPhonemeId: "sh",
+  },
+  {
+    word: "develop",
+    ipa: "/dɪˈveləp/",
+    rhythm: "· ● ·",
+    meaning: "phát triển",
+    kind: "stress",
+    wrongHabit: "Đi-vi-lốp (nhấn âm 1 hoặc 3)",
+    rightCue: "Nhấn âm 2 rõ ràng: đì-VÉ-lợp",
+    focusPhonemeId: "v",
+  },
+  {
+    word: "determine",
+    ipa: "/dɪˈtɜːmɪn/",
+    rhythm: "· ● ·",
+    meaning: "xác định",
+    kind: "stress",
+    wrongHabit: "Đi-tơ-mai (đọc đuôi thành /aɪ/)",
+    rightCue: "Nhấn âm 2 dài /ɜː/, đuôi gọn /mɪn/ (không phải mine)",
+    focusPhonemeId: "er-long",
+  },
+  {
+    word: "schedule",
+    ipa: "/ˈʃedjuːl/",
+    rhythm: "● ·",
+    meaning: "lịch trình",
+    kind: "stress",
+    wrongHabit: "Xì-ke-đun (nhấn sai hoặc tách 3 nhịp)",
+    rightCue: "Nhấn âm 1 — Anh-Anh chu môi /ʃ/: SHÉ-dyul",
+    focusPhonemeId: "sh",
+  },
+  {
+    word: "queue",
+    ipa: "/kjuː/",
+    rhythm: "●",
+    meaning: "hàng xếp",
+    kind: "stress",
+    wrongHabit: "Que-u / kiu-e (đọc dư 2 âm tiết)",
+    rightCue: "Đọc y hệt tên chữ Q: bật /k/ + /juː/ (1 nhịp gọn)",
+    focusPhonemeId: "u-long",
+    accepted: ["cue", "q"],
+  },
+];
+
+export function evaluateTrapWordSpeech(
+  item: VstepTrapWord,
+  alternatives: readonly string[],
+): VoiceCheckOutcome {
+  const cleaned = alternatives.map(normalizeSpeechToken).filter(Boolean);
+  const heard = cleaned[0] ?? "";
+  if (!heard) {
+    return {
+      status: "retry",
+      heard: "",
+      headline: "Mây chưa nghe rõ tiếng — Gùa nói lại gần micro hơn chút nhé!",
+      guidance: item.rightCue,
+    };
+  }
+  const target = normalizeSpeechToken(item.word);
+  const accepted = new Set<string>([
+    target,
+    ...(item.accepted ?? []).map(normalizeSpeechToken),
+    ...(ENGLISH_HOMOPHONES[target] ?? []).map(normalizeSpeechToken),
+  ]);
+  for (const alt of cleaned) {
+    const words = alt.split(" ");
+    if (
+      accepted.has(alt) ||
+      (words.length <= 3 && words.some((w) => accepted.has(w)))
+    ) {
+      return {
+        status: "matched",
+        heard: item.word,
+        headline: `Chuẩn lắm Gùa ơi! Mây nghe đúng “${item.word}” (${item.ipa})!`,
+        guidance: `Tuyệt vời — từ bẫy “${item.word}” giờ không còn làm khó Gùa nữa rồi!`,
+      };
+    }
+  }
+  return {
+    status: "retry",
+    heard,
+    headline: `Gần được rồi! Mây nghe thành “${heard}”`,
+    guidance: `${item.rightCue}. Bấm nghe lại 0.75x rồi thử đọc lại theo nhịp ${item.rhythm} nhé!`,
+  };
+}
+
+export type EndingQuizItem = {
+  word: string;
+  ipa: string;
+  answer: "/s/" | "/ɪz/" | "/z/" | "/t/" | "/ɪd/" | "/d/";
+  reason: string;
+};
+
+export const ENDING_QUIZ_BANK: Record<
+  "s-es" | "ed",
+  readonly EndingQuizItem[]
+> = {
+  "s-es": [
+    {
+      word: "books",
+      ipa: "/bʊks/",
+      answer: "/s/",
+      reason: "Gốc “book” kết thúc bằng /k/ (cổ KHÔNG rung) → đuôi đọc /s/.",
+    },
+    {
+      word: "watches",
+      ipa: "/ˈwɒtʃɪz/",
+      answer: "/ɪz/",
+      reason: "Gốc “watch” kết thúc bằng âm chu môi /tʃ/ → thêm vần /ɪz/.",
+    },
+    {
+      word: "gives",
+      ipa: "/ɡɪvz/",
+      answer: "/z/",
+      reason: "Gốc “give” kết thúc bằng /v/ (cổ RUNG) → đuôi rung /z/.",
+    },
+    {
+      word: "buses",
+      ipa: "/ˈbʌsɪz/",
+      answer: "/ɪz/",
+      reason: "Gốc “bus” kết thúc bằng âm xì /s/ → thêm vần /ɪz/.",
+    },
+    {
+      word: "friends",
+      ipa: "/frendz/",
+      answer: "/z/",
+      reason: "Gốc “friend” kết thúc bằng /d/ (cổ RUNG) → đuôi rung /z/.",
+    },
+    {
+      word: "stops",
+      ipa: "/stɒps/",
+      answer: "/s/",
+      reason: "Gốc “stop” kết thúc bằng /p/ (cổ KHÔNG rung) → đuôi đọc /s/.",
+    },
+    {
+      word: "changes",
+      ipa: "/ˈtʃeɪndʒɪz/",
+      answer: "/ɪz/",
+      reason: "Gốc “change” kết thúc bằng /dʒ/ → thêm vần /ɪz/.",
+    },
+    {
+      word: "plays",
+      ipa: "/pleɪz/",
+      answer: "/z/",
+      reason: "Gốc “play” kết thúc bằng nguyên âm (luôn RUNG) → đọc /z/.",
+    },
+  ],
+  ed: [
+    {
+      word: "worked",
+      ipa: "/wɜːkt/",
+      answer: "/t/",
+      reason: "Gốc “work” kết thúc bằng /k/ (cổ KHÔNG rung) → đọc gọn /t/.",
+    },
+    {
+      word: "needed",
+      ipa: "/ˈniːdɪd/",
+      answer: "/ɪd/",
+      reason: "Gốc “need” kết thúc bằng /d/ → thêm 1 âm tiết nhẹ /ɪd/.",
+    },
+    {
+      word: "played",
+      ipa: "/pleɪd/",
+      answer: "/d/",
+      reason: "Gốc “play” kết thúc bằng nguyên âm (cổ RUNG) → đọc /d/.",
+    },
+    {
+      word: "watched",
+      ipa: "/wɒtʃt/",
+      answer: "/t/",
+      reason:
+        "Gốc “watch” kết thúc bằng /tʃ/ (cổ KHÔNG rung) → đọc /t/, KHÔNG đọc là watch-ịt.",
+    },
+    {
+      word: "wanted",
+      ipa: "/ˈwɒntɪd/",
+      answer: "/ɪd/",
+      reason: "Gốc “want” kết thúc bằng /t/ → thêm 1 âm tiết nhẹ /ɪd/.",
+    },
+    {
+      word: "lived",
+      ipa: "/lɪvd/",
+      answer: "/d/",
+      reason: "Gốc “live” kết thúc bằng /v/ (cổ RUNG) → đọc /d/.",
+    },
+    {
+      word: "stopped",
+      ipa: "/stɒpt/",
+      answer: "/t/",
+      reason: "Gốc “stop” kết thúc bằng /p/ (cổ KHÔNG rung) → đọc gọn /t/.",
+    },
+    {
+      word: "decided",
+      ipa: "/dɪˈsaɪdɪd/",
+      answer: "/ɪd/",
+      reason: "Gốc “decide” kết thúc bằng /d/ → thêm 1 âm tiết nhẹ /ɪd/.",
+    },
+  ],
+};
+
+/**
+ * Picks a balanced 5-word reflex round for `-s/-es` or `-ed` covering all 3 ending sounds.
+ */
+export function pickEndingQuizRound(
+  kind: "s-es" | "ed",
+  offset = 0,
+): EndingQuizItem[] {
+  const bank = ENDING_QUIZ_BANK[kind];
+  const shift = ((offset % bank.length) + bank.length) % bank.length;
+  const rotated = [...bank.slice(shift), ...bank.slice(0, shift)];
+  return rotated.slice(0, 5);
+}
+
+const IPA_COACH_MEMORY_KEY = "may-ipa-coach-v1";
+
+export type IpaCoachMemory = {
+  /** Weak phoneme IDs identified during the 1-minute ear diagnostic. */
+  focusIds: string[];
+  /** Minimal-pair group IDs where the learner achieved >= 80% on a 5-question round. */
+  passedPairIds: string[];
+  /** Classic mispronounced VSTEP words the learner has practiced & checked off. */
+  practicedTrapWords: string[];
+};
+
+export const EMPTY_IPA_COACH_MEMORY: IpaCoachMemory = {
+  focusIds: [],
+  passedPairIds: [],
+  practicedTrapWords: [],
+};
+
+const VALID_PHONEME_IDS = new Set(IPA_PHONEMES.map((p) => p.id));
+const VALID_PAIR_IDS = new Set(MINIMAL_PAIRS.map((p) => p.id));
+const VALID_TRAP_WORDS = new Set(VSTEP_MISPRONOUNCED_WORDS.map((w) => w.word));
+
+export function readIpaCoachMemory(): IpaCoachMemory {
+  if (typeof window === "undefined") return EMPTY_IPA_COACH_MEMORY;
+  try {
+    const raw = window.localStorage.getItem(IPA_COACH_MEMORY_KEY);
+    if (!raw) return EMPTY_IPA_COACH_MEMORY;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return EMPTY_IPA_COACH_MEMORY;
+    const rec = parsed as Record<string, unknown>;
+    const pickValid = (val: unknown, allowed: Set<string>): string[] =>
+      Array.isArray(val)
+        ? [
+            ...new Set(
+              val.filter(
+                (item): item is string =>
+                  typeof item === "string" && allowed.has(item),
+              ),
+            ),
+          ]
+        : [];
+    return {
+      focusIds: pickValid(rec.focusIds, VALID_PHONEME_IDS),
+      passedPairIds: pickValid(rec.passedPairIds, VALID_PAIR_IDS),
+      practicedTrapWords: pickValid(rec.practicedTrapWords, VALID_TRAP_WORDS),
+    };
+  } catch {
+    return EMPTY_IPA_COACH_MEMORY;
+  }
+}
+
+export function writeIpaCoachMemory(memory: IpaCoachMemory): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(IPA_COACH_MEMORY_KEY, JSON.stringify(memory));
+  } catch {
+    // Ignore private-mode / quota storage failures cleanly.
+  }
 }
