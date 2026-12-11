@@ -1297,16 +1297,12 @@ export function IpaStudio() {
 
   return (
     <div className="page ipa-page">
-      <div className="page-heading">
+      <div className="page-heading ipa-compact-heading">
         <div>
-          <div className="eyebrow" lang="en">
-            <AudioLines size={15} />
-            PRONUNCIATION STUDIO · 44 BRITISH IPA SOUNDS
-          </div>
           <h1>Bảng IPA &amp; Khẩu hình phát âm</h1>
           <p>
-            Chạm vào từng âm để xem mặt cắt miệng chuyển động, nghe âm chuẩn và
-            biết ngay lỗi người Việt hay vấp khi nói VSTEP.
+            Chạm âm để xem khẩu hình động, nghe chuẩn Anh-Anh và nói thử cùng
+            Mây.
           </p>
         </div>
         <div className="ipa-heading-meta">
@@ -1386,13 +1382,10 @@ export function IpaStudio() {
             aria-label="Lộ trình học IPA không bị ngợp cho người mới"
           >
             <div className="ipa-roadmap-head">
-              <div>
-                <h2 className="ipa-roadmap-title">
-                  Chưa biết bắt đầu từ đâu? Học theo từng chặng nhỏ nhé
-                </h2>
+              <div className="ipa-roadmap-copy">
+                <h2 className="ipa-roadmap-title">Lộ trình 5 chặng nhỏ</h2>
                 <p className="ipa-roadmap-sub">
-                  Không cần thuộc cả 44 ký hiệu một lúc — chỉ cần làm quen 3 âm
-                  mỗi ngày (~3 phút), ưu tiên các âm người Việt dễ vấp nhất.
+                  {confidenceMessageForMastered(masteredIds.length)}
                 </p>
               </div>
               <button
@@ -1462,11 +1455,6 @@ export function IpaStudio() {
                 },
               )}
             </div>
-
-            <p className="ipa-roadmap-encourage">
-              <Sparkles size={13} aria-hidden="true" />
-              <span>{confidenceMessageForMastered(masteredIds.length)}</span>
-            </p>
 
             {activeStage && (
               <div className="ipa-stage-active-bar">
@@ -1829,51 +1817,6 @@ export function IpaStudio() {
                 </div>
               </div>
 
-              {counterpart && (
-                <div className="ipa-pair-strip">
-                  <button
-                    type="button"
-                    className="ipa-pair-jump"
-                    onClick={() => selectPhoneme(counterpart, true)}
-                  >
-                    <ArrowLeftRight size={14} />
-                    <span>
-                      So với{" "}
-                      <span className="ipa-symbol-nowrap">
-                        /{counterpart.symbol}/
-                      </span>{" "}
-                      ({counterpart.anchor.word})
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className="ipa-pair-listen"
-                    onClick={() =>
-                      speakMinimalPair(
-                        phoneme.anchor.word,
-                        counterpart.anchor.word,
-                      )
-                    }
-                  >
-                    <Ear size={13} />
-                    <span>
-                      Nghe cặp{" "}
-                      <span className="ipa-symbol-nowrap">
-                        /{phoneme.symbol}/ ↔ /{counterpart.symbol}/
-                      </span>
-                    </span>
-                  </button>
-                </div>
-              )}
-
-              {/* Plain-Vietnamese sound bridge — zero phonetics jargon */}
-              <div className="ipa-vi-bridge">
-                <Lightbulb size={16} aria-hidden="true" />
-                <p>
-                  <strong>Nghe gần giống gì?</strong> {coach.viBridge}
-                </p>
-              </div>
-
               {/* Animated Sagittal Vocal Tract SVG */}
               <IpaMouthSvg
                 phoneme={phoneme}
@@ -1886,11 +1829,11 @@ export function IpaStudio() {
                 <div className="ipa-controls-row">
                   <button
                     type="button"
-                    className="button primary small"
+                    className="button primary small ipa-play-demo-btn"
                     onClick={() => playPhonemeDemo(phoneme)}
                   >
-                    <Play size={15} />
-                    Nghe &amp; xem khẩu hình
+                    <Play size={14} />
+                    Nghe &amp; xem miệng
                   </button>
                   <div
                     className="ipa-speed-group"
@@ -1964,6 +1907,51 @@ export function IpaStudio() {
                 </div>
               </div>
 
+              {/* Plain-Vietnamese sound bridge — zero phonetics jargon */}
+              <div className="ipa-vi-bridge">
+                <Lightbulb size={16} aria-hidden="true" />
+                <p>
+                  <strong>Nghe gần giống gì?</strong> {coach.viBridge}
+                </p>
+              </div>
+
+              {counterpart && (
+                <div className="ipa-pair-strip">
+                  <button
+                    type="button"
+                    className="ipa-pair-jump"
+                    onClick={() => selectPhoneme(counterpart, true)}
+                  >
+                    <ArrowLeftRight size={14} />
+                    <span>
+                      So với{" "}
+                      <span className="ipa-symbol-nowrap">
+                        /{counterpart.symbol}/
+                      </span>{" "}
+                      ({counterpart.anchor.word})
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="ipa-pair-listen"
+                    onClick={() =>
+                      speakMinimalPair(
+                        phoneme.anchor.word,
+                        counterpart.anchor.word,
+                      )
+                    }
+                  >
+                    <Ear size={13} />
+                    <span>
+                      Nghe cặp{" "}
+                      <span className="ipa-symbol-nowrap">
+                        /{phoneme.symbol}/ ↔ /{counterpart.symbol}/
+                      </span>
+                    </span>
+                  </button>
+                </div>
+              )}
+
               {/* Tactile 3-second hand check + real-time voice checker + self-record fallback */}
               <div className="ipa-voice-card">
                 <div className="ipa-hand-check">
@@ -1979,26 +1967,46 @@ export function IpaStudio() {
                 </div>
 
                 <div className="ipa-voice-practice">
-                  <div className="ipa-voice-words-row">
-                    <span className="ipa-voice-label">Chọn từ nói thử:</span>
-                    <div className="ipa-voice-words">
-                      {phoneme.examples.map((ex) => (
+                  <div className="ipa-voice-words-header">
+                    <span className="ipa-voice-label">
+                      Từ mẫu — chạm để nghe &amp; chọn từ nói thử:
+                    </span>
+                  </div>
+                  <div className="ipa-example-grid">
+                    {phoneme.examples.map((ex) => {
+                      const speakingNow = activeSpokenWord === ex.word;
+                      const pickedForSpeech = activePracticeWord === ex.word;
+                      return (
                         <button
                           key={ex.word}
                           type="button"
-                          className={`ipa-voice-word-chip ${activePracticeWord === ex.word ? "active" : ""}`}
-                          aria-pressed={activePracticeWord === ex.word}
+                          className={`ipa-example-btn ${pickedForSpeech ? "is-selected" : ""} ${speakingNow ? "is-speaking" : ""}`}
+                          aria-pressed={pickedForSpeech}
                           onClick={() => {
                             setVoiceTargetWord(ex.word);
                             setVoiceOutcome(null);
                             setVoiceCheckError("");
+                            runMouthAnimation(speed);
                             speakText(ex.word);
                           }}
                         >
-                          <span lang="en">{ex.word}</span>
+                          <span className="ipa-example-top">
+                            <strong lang="en">
+                              {renderHighlightedWord(ex.word, ex.highlight)}
+                            </strong>
+                            <Volume2 size={13} />
+                          </span>
+                          <span className="ipa-example-meta">
+                            <span className="ipa-example-ipa" lang="en">
+                              {ex.ipa}
+                            </span>
+                            <span className="ipa-example-vi">
+                              · {ex.meaning}
+                            </span>
+                          </span>
                         </button>
-                      ))}
-                    </div>
+                      );
+                    })}
                   </div>
 
                   <div className="ipa-voice-actions">
@@ -2175,45 +2183,6 @@ export function IpaStudio() {
                 )}
               </div>
 
-              {/* Targeted Vietnamese L1 tip */}
-              <div className="ipa-vi-tip">
-                <h3>Mẹo tránh lỗi người Việt hay gặp</h3>
-                <p>{phoneme.viTip}</p>
-              </div>
-
-              {/* Clickable example words */}
-              <div className="ipa-section">
-                <h3>Từ mẫu — chạm để nghe</h3>
-                <div className="ipa-example-grid">
-                  {phoneme.examples.map((ex) => {
-                    const speakingNow = activeSpokenWord === ex.word;
-                    return (
-                      <button
-                        key={ex.word}
-                        type="button"
-                        className={`ipa-example-btn ${speakingNow ? "is-speaking" : ""}`}
-                        onClick={() => {
-                          setVoiceTargetWord(ex.word);
-                          runMouthAnimation(speed);
-                          speakText(ex.word);
-                        }}
-                      >
-                        <span className="ipa-example-top">
-                          <strong lang="en">
-                            {renderHighlightedWord(ex.word, ex.highlight)}
-                          </strong>
-                          <Volume2 size={14} />
-                        </span>
-                        <span className="ipa-example-ipa" lang="en">
-                          {ex.ipa}
-                        </span>
-                        <span className="ipa-example-vi">{ex.meaning}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
               {/* Collapsible deeper reference to keep the studio calm and uncluttered */}
               <details className="ipa-more-details">
                 <summary className="ipa-more-summary">
@@ -2223,11 +2192,17 @@ export function IpaStudio() {
                     aria-hidden="true"
                   />
                   <span>
-                    Xem chi tiết: cách đặt miệng 3 bước, dấu hiệu mặt chữ &amp;
-                    từ vựng VSTEP
+                    Xem chi tiết: mẹo người Việt, đặt miệng 3 bước, mặt chữ
+                    &amp; từ VSTEP
                   </span>
                 </summary>
                 <div className="ipa-more-body">
+                  {/* Targeted Vietnamese L1 tip */}
+                  <div className="ipa-vi-tip">
+                    <h3>Mẹo tránh lỗi người Việt hay gặp</h3>
+                    <p>{phoneme.viTip}</p>
+                  </div>
+
                   {/* 3-step articulation guide */}
                   <div className="ipa-section">
                     <h3>Cách đặt miệng chuẩn</h3>
@@ -2838,7 +2813,7 @@ export function IpaStudio() {
               <textarea
                 id="ipa-sentence-input"
                 className="ipa-textarea"
-                rows={3}
+                rows={2}
                 lang="en"
                 value={sentence}
                 onChange={(event) => setSentence(event.target.value)}
@@ -2874,7 +2849,7 @@ export function IpaStudio() {
                 {speechCheckSupported && tokens.length > 0 && (
                   <button
                     type="button"
-                    className={`button secondary small ${voiceListeningMode === "custom-sentence" ? "is-listening" : ""}`}
+                    className={`button secondary small ipa-transcribe-wide ${voiceListeningMode === "custom-sentence" ? "is-listening" : ""}`}
                     onClick={startCustomSentenceVoiceCheck}
                   >
                     {voiceListeningMode === "custom-sentence" ? (
@@ -2895,18 +2870,23 @@ export function IpaStudio() {
                   {micRecording ? <Square size={14} /> : <Mic size={14} />}
                   {micRecording ? "Dừng ghi âm" : "Tự thu & nghe lại"}
                 </button>
-                <button
-                  type="button"
-                  className="button ghost small"
-                  onClick={() => {
-                    stopVoiceCheck();
-                    stopAllSpeech();
-                    setReadingTokenIndex(null);
-                  }}
-                >
-                  <Square size={13} />
-                  Dừng
-                </button>
+                {(readingTokenIndex !== null ||
+                  voiceListeningMode === "custom-sentence" ||
+                  micRecording) && (
+                  <button
+                    type="button"
+                    className="button ghost small"
+                    onClick={() => {
+                      stopVoiceCheck();
+                      stopAllSpeech();
+                      if (micRecording) mediaRecorderRef.current?.stop();
+                      setReadingTokenIndex(null);
+                    }}
+                  >
+                    <Square size={13} />
+                    Dừng
+                  </button>
+                )}
               </div>
             </form>
 

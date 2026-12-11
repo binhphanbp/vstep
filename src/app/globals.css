@@ -6571,7 +6571,20 @@ body *::-webkit-scrollbar-thumb:active {
 .ipa-page {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 9px;
+  padding-top: 16px;
+}
+.ipa-page .page-heading.ipa-compact-heading {
+  margin-bottom: 0;
+  gap: 6px 14px;
+}
+.ipa-page .page-heading.ipa-compact-heading h1 {
+  font-size: 23px;
+  line-height: 1.2;
+}
+.ipa-page .page-heading.ipa-compact-heading p {
+  margin-top: 2px;
+  font-size: 13px;
 }
 .ipa-heading-meta {
   display: flex;
@@ -6595,6 +6608,9 @@ body *::-webkit-scrollbar-thumb:active {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  min-height: 36px;
+  padding: 6px 13px;
+  font-size: 13px;
   white-space: nowrap;
 }
 @media (max-width: 900px) {
@@ -6624,14 +6640,16 @@ body *::-webkit-scrollbar-thumb:active {
 }
 .ipa-studio-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(380px, 0.92fr);
-  gap: 18px;
+  grid-template-columns: minmax(0, 0.96fr) minmax(420px, 1.04fr);
+  gap: 14px;
   align-items: start;
 }
 .ipa-chart-col {
+  position: sticky;
+  top: 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
   min-width: 0;
 }
 .ipa-chart-toolbar {
@@ -6639,7 +6657,7 @@ body *::-webkit-scrollbar-thumb:active {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 14px;
+  gap: 8px 12px;
 }
 .ipa-filter-group {
   display: flex;
@@ -6647,13 +6665,13 @@ body *::-webkit-scrollbar-thumb:active {
   gap: 6px;
 }
 .ipa-mini-pill {
-  min-height: 36px;
-  padding: 6px 12px;
+  min-height: 32px;
+  padding: 5px 11px;
   border-radius: 999px;
   border: 1px solid #e6d2dd;
   background: #ffffff;
   color: #54454f;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   transition:
     background-color var(--dur-base) var(--ease-soft),
@@ -6705,26 +6723,26 @@ body *::-webkit-scrollbar-thumb:active {
   background: #d89b3c;
 }
 .ipa-group-card {
-  padding: 18px 20px;
+  padding: 12px 14px;
 }
 .ipa-group-head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 6px 12px;
-  margin-bottom: 12px;
+  gap: 4px 10px;
+  margin-bottom: 8px;
 }
 .ipa-group-head h2 {
-  font-size: 16px;
+  font-size: 14.5px;
 }
 .ipa-group-head span {
-  font-size: 12px;
+  font-size: 11.5px;
   color: #665b63;
 }
 .ipa-grid {
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 .ipa-grid-vowels,
 .ipa-grid-diphthongs {
@@ -6732,13 +6750,13 @@ body *::-webkit-scrollbar-thumb:active {
 }
 .ipa-grid-consonants {
   grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 6px;
+  gap: 5px;
 }
 .ipa-grid-consonants .ipa-tile {
-  padding: 10px 3px;
+  padding: 7px 2px;
 }
 .ipa-grid-consonants .ipa-tile-word {
-  font-size: 11px;
+  font-size: 10.5px;
 }
 .ipa-tile {
   position: relative;
@@ -6746,10 +6764,10 @@ body *::-webkit-scrollbar-thumb:active {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
-  padding: 10px 6px;
-  border-radius: 12px;
+  padding: 7px 4px;
+  border-radius: 10px;
   border: 1px solid #ead8e2;
   background: #ffffff;
   color: #3b2d36;
@@ -6782,13 +6800,13 @@ body *::-webkit-scrollbar-thumb:active {
   box-shadow: 0 6px 16px rgba(168, 50, 101, 0.24);
 }
 .ipa-tile-symbol {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.15;
   letter-spacing: -0.2px;
 }
 .ipa-tile-word {
-  font-size: 11.5px;
+  font-size: 11px;
   color: #61535c;
   max-width: 100%;
   overflow: hidden;
@@ -6814,57 +6832,58 @@ body *::-webkit-scrollbar-thumb:active {
   background: #ffe094;
 }
 
-/* Right-side articulation studio — flows cleanly on the main page scrollbar (no nested double scrollbar) */
+/* Right-side articulation studio — compact, zero-redundancy flow on main page scrollbar */
 .ipa-detail-col {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 20px 22px;
+  gap: 9px;
+  padding: 14px 16px;
   min-width: 0;
 }
 .ipa-detail-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
+  flex-wrap: nowrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 .ipa-detail-title {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 9px;
   min-width: 0;
+  flex: 1 1 auto;
 }
 .ipa-hero-symbol {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 58px;
-  height: 54px;
-  padding: 0 12px;
-  border-radius: 14px;
+  min-width: 44px;
+  height: 42px;
+  padding: 0 8px;
+  border-radius: 10px;
   background: #fae8f1;
   border: 1px solid #eac2d6;
   color: #8f2354;
-  font-size: 25px;
+  font-size: 20px;
   font-weight: 700;
   flex-shrink: 0;
 }
 .ipa-detail-title h2 {
-  font-size: 19px;
-  line-height: 1.25;
+  font-size: 16px;
+  line-height: 1.2;
 }
 .ipa-anchor-ipa {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
   color: #7c3858;
-  margin-left: 4px;
+  margin-left: 3px;
 }
 .ipa-detail-sub {
   margin-top: 2px;
-  font-size: 12.5px;
+  font-size: 12px;
   color: #655961;
-  line-height: 1.45;
+  line-height: 1.35;
 }
 .ipa-pair-jump {
   display: inline-flex;
@@ -6894,7 +6913,7 @@ body *::-webkit-scrollbar-thumb:active {
 .ipa-mouth-stage {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 .ipa-mouth-badges {
   display: flex;
@@ -6906,7 +6925,7 @@ body *::-webkit-scrollbar-thumb:active {
   align-items: center;
   justify-content: center;
   flex: 1 1 auto;
-  padding: 4px 9px;
+  padding: 3px 8px;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
@@ -6923,7 +6942,7 @@ body *::-webkit-scrollbar-thumb:active {
 .ipa-state-chip.is-unvoiced {
   background: #f4f1f3;
   color: #554c52;
-  border-color: #e2dadf;
+  border-color: #e7d6e0;
 }
 .ipa-state-chip.is-nasal {
   background: #e9f4fc;
@@ -6932,6 +6951,7 @@ body *::-webkit-scrollbar-thumb:active {
 }
 .ipa-mouth-svg {
   width: 100%;
+  max-height: 196px;
   height: auto;
   display: block;
 }
@@ -6940,9 +6960,9 @@ body *::-webkit-scrollbar-thumb:active {
 .ipa-controls-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 13px;
+  gap: 6px;
+  padding: 9px 11px;
+  border-radius: 12px;
   background: #fcf6f9;
   border: 1px solid #f0dde7;
 }
@@ -6951,22 +6971,29 @@ body *::-webkit-scrollbar-thumb:active {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
+}
+.ipa-play-demo-btn {
+  padding: 7px 11px;
+  font-size: 12.5px;
+  gap: 5px;
+  white-space: nowrap;
 }
 .ipa-speed-group {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px;
+  gap: 2px;
+  padding: 2px;
   border-radius: 999px;
   background: #ffffff;
   border: 1px solid #ead8e2;
 }
 .ipa-speed-btn {
+  min-width: 32px;
   min-height: 32px;
-  padding: 5px 10px;
+  padding: 4px 8px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   color: #5b4d56;
   transition:
@@ -7101,30 +7128,37 @@ body *::-webkit-scrollbar-thumb:active {
   border: 1px solid #ebd7e2;
   font-size: 12px;
   color: #4e3f48;
+  text-wrap: pretty;
 }
 .ipa-example-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 6px;
 }
 .ipa-example-btn {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding: 9px 11px;
-  border-radius: 11px;
+  padding: 7px 10px;
+  border-radius: 10px;
   border: 1px solid #ecd9e3;
   background: #ffffff;
   text-align: left;
   transition:
     border-color var(--dur-base) var(--ease-soft),
-    background-color var(--dur-base) var(--ease-soft);
+    background-color var(--dur-base) var(--ease-soft),
+    box-shadow var(--dur-base) var(--ease-soft);
 }
 .ipa-example-btn:hover,
 .ipa-example-btn.is-speaking {
   border-color: #c24178;
   background: #fff6fa;
+}
+.ipa-example-btn.is-selected {
+  border-color: #b73b71;
+  background: #fff2f8;
+  box-shadow: 0 0 0 1.5px rgba(183, 59, 113, 0.14);
 }
 .ipa-example-top {
   width: 100%;
@@ -7132,8 +7166,15 @@ body *::-webkit-scrollbar-thumb:active {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  font-size: 14.5px;
+  font-size: 13.5px;
   color: #352831;
+}
+.ipa-example-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  max-width: 100%;
 }
 .ipa-example-top svg {
   color: #a63567;
@@ -7202,12 +7243,12 @@ body *::-webkit-scrollbar-thumb:active {
 .ipa-pair-selector {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: 6px;
 }
 .ipa-pairs-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
-  gap: 18px;
+  gap: 14px;
   align-items: start;
 }
 .ipa-pair-detail-head {
@@ -7215,32 +7256,32 @@ body *::-webkit-scrollbar-thumb:active {
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 .ipa-pair-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
 .ipa-pair-rows {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  margin-top: 14px;
+  gap: 7px;
+  margin-top: 10px;
 }
 .ipa-pair-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  gap: 8px;
+  gap: 7px;
   align-items: stretch;
 }
 .ipa-pair-word {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
-  padding: 10px 12px;
-  border-radius: 12px;
+  gap: 1px;
+  padding: 8px 11px;
+  border-radius: 11px;
   border: 1px solid #ebd7e2;
   background: #ffffff;
   text-align: left;
@@ -7370,8 +7411,15 @@ body *::-webkit-scrollbar-thumb:active {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ipa-quiz-next .button {
+  flex: 1 1 auto;
+  justify-content: center;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  white-space: nowrap;
 }
 
 /* ─────────────────── TAB 3: SENTENCE IPA TRANSCRIBER ─────────────────── */
@@ -7532,9 +7580,10 @@ body *::-webkit-scrollbar-thumb:active {
 }
 .ipa-detail-tools {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  flex-shrink: 0;
 }
 .ipa-step-nav {
   display: inline-flex;
@@ -7542,9 +7591,9 @@ body *::-webkit-scrollbar-thumb:active {
   gap: 3px;
 }
 .ipa-step-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
   border: 1px solid var(--line-strong);
   background: var(--surface);
   color: #54454f;
@@ -7564,15 +7613,16 @@ body *::-webkit-scrollbar-thumb:active {
 .ipa-master-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  min-height: 34px;
-  padding: 5px 11px;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 10px;
   border-radius: 999px;
   border: 1px solid #dfd0d9;
   background: #ffffff;
   color: #554650;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
+  white-space: nowrap;
   transition:
     background-color var(--dur-base) var(--ease-soft),
     border-color var(--dur-base) var(--ease-soft),
@@ -7594,7 +7644,7 @@ body *::-webkit-scrollbar-thumb:active {
   appearance: none;
   width: 100%;
   height: 32px;
-  margin: 0;
+  margin: -4px 0;
   background: transparent;
   cursor: pointer;
 }
@@ -7652,13 +7702,13 @@ body *::-webkit-scrollbar-thumb:active {
 }
 .ipa-phase-btn {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 1px;
-  min-height: 42px;
-  padding: 6px 6px;
-  border-radius: 10px;
+  gap: 4px;
+  min-height: 32px;
+  padding: 5px 6px;
+  border-radius: 9px;
   border: 1px solid #ead8e2;
   background: #ffffff;
   color: #5b4d56;
@@ -7795,14 +7845,14 @@ body *::-webkit-scrollbar-thumb:active {
 .ipa-chart-panel {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
   min-width: 0;
 }
 .ipa-roadmap-card {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 18px 20px;
+  gap: 7px;
+  padding: 9px 12px;
   background: linear-gradient(180deg, #fffafd 0%, #fff4f9 100%);
   border: 1px solid #efd6e3;
 }
@@ -7811,36 +7861,46 @@ body *::-webkit-scrollbar-thumb:active {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 16px;
+  gap: 6px 12px;
+}
+.ipa-roadmap-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 10px;
+  min-width: 0;
 }
 .ipa-roadmap-title {
-  font-size: 16px;
-  line-height: 1.35;
+  font-size: 13.5px;
+  line-height: 1.25;
   color: #362730;
   margin: 0;
 }
 .ipa-roadmap-sub {
-  margin-top: 3px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: #5d4d57;
-  max-width: 68ch;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.3;
+  color: #7d254e;
+  font-weight: 500;
 }
 .ipa-warmup-cta {
   flex-shrink: 0;
+  min-height: 32px;
+  padding: 5px 11px;
+  font-size: 12px;
 }
 .ipa-stage-pills {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
+  gap: 6px;
 }
 .ipa-stage-pill {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 5px;
-  padding: 10px 11px;
-  border-radius: 13px;
+  gap: 2px;
+  padding: 5px 8px;
+  border-radius: 9px;
   border: 1px solid #ead6e1;
   background: #ffffff;
   color: #3f313a;
@@ -7868,7 +7928,7 @@ body *::-webkit-scrollbar-thumb:active {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
 }
 .ipa-stage-badge {
@@ -7885,14 +7945,14 @@ body *::-webkit-scrollbar-thumb:active {
   color: #1c5c38;
 }
 .ipa-stage-name {
-  font-size: 12.5px;
-  line-height: 1.3;
+  font-size: 12px;
+  line-height: 1.25;
   color: #352730;
   font-weight: 600;
 }
 .ipa-stage-bar {
   display: block;
-  height: 5px;
+  height: 4px;
   border-radius: 999px;
   background: #f2e1ea;
   overflow: hidden;
@@ -8077,18 +8137,23 @@ body *::-webkit-scrollbar-thumb:active {
 .ipa-voice-card {
   display: flex;
   flex-direction: column;
-  gap: 11px;
-  padding: 13px 14px;
-  border-radius: 14px;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: 13px;
   background: #fffafd;
   border: 1px solid #ecd6e2;
+}
+.ipa-voice-words-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 .ipa-hand-check {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 9px 11px;
-  border-radius: 11px;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 10px;
   background: #f9eff5;
   border: 1px solid #ead4e0;
 }
@@ -8161,10 +8226,20 @@ body *::-webkit-scrollbar-thumb:active {
   color: #ffffff;
 }
 .ipa-voice-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 6px;
+}
+.ipa-voice-actions .button {
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+  padding: 7px 8px;
+  font-size: 12px;
+  gap: 5px;
+}
+.ipa-voice-actions .button:only-child {
+  grid-column: 1 / -1;
 }
 .button.is-listening {
   background: #8f224d;
@@ -8238,9 +8313,9 @@ body *::-webkit-scrollbar-thumb:active {
 .ipa-shadow-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 13px 14px;
-  border-radius: 14px;
+  gap: 6px;
+  padding: 11px 12px;
+  border-radius: 13px;
   background: #ffffff;
   border: 1px solid #ecd8e3;
 }
@@ -8691,6 +8766,9 @@ body *::-webkit-scrollbar-thumb:active {
   .ipa-back-to-chart {
     display: inline-flex;
   }
+  .ipa-chart-col {
+    position: static;
+  }
   .ipa-studio-layout,
   .ipa-pairs-grid,
   .ipa-ending-grid {
@@ -8698,6 +8776,47 @@ body *::-webkit-scrollbar-thumb:active {
   }
 }
 @media (max-width: 639px) {
+  .ipa-detail-head {
+    flex-wrap: wrap;
+  }
+  .ipa-voice-actions {
+    grid-template-columns: 1fr;
+  }
+  .ipa-pair-speak-actions,
+  .ipa-quiz-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .ipa-pair-speak-actions .button,
+  .ipa-quiz-controls .button {
+    width: 100%;
+    justify-content: center;
+    padding: 7px 8px;
+    font-size: 12px;
+  }
+  .ipa-transcribe-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .ipa-transcribe-actions .button {
+    width: 100%;
+    justify-content: center;
+    padding: 7px 8px;
+    font-size: 12px;
+  }
+  .ipa-transcribe-actions .button.primary,
+  .ipa-transcribe-actions .ipa-transcribe-wide {
+    grid-column: 1 / -1;
+  }
+  .ipa-transcribe-actions .button:last-child:nth-child(5) {
+    grid-column: 1 / -1;
+  }
+  .ipa-speed-btn {
+    min-height: 32px;
+    padding: 5px 9px;
+  }
   .ipa-detail-tools {
     width: 100%;
     display: grid;
@@ -8760,7 +8879,12 @@ body *::-webkit-scrollbar-thumb:active {
     font-size: 10.5px;
   }
   .ipa-example-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ipa-phase-btn {
+    flex-direction: column;
+    gap: 1px;
+    min-height: 38px;
   }
   .ipa-pair-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
