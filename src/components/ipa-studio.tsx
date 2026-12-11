@@ -547,6 +547,9 @@ export function IpaStudio() {
   const [micRecording, setMicRecording] = useState(false);
   const [micLevel, setMicLevel] = useState(0);
   const [micUrl, setMicUrl] = useState("");
+  const [micOwnerTab, setMicOwnerTab] = useState<"chart" | "transcribe" | null>(
+    null,
+  );
   const [micError, setMicError] = useState("");
   const [acousticReview, setAcousticReview] = useState<AcousticReview | null>(
     null,
@@ -823,10 +826,7 @@ export function IpaStudio() {
     setMicLevel(0);
   }, []);
 
-  const clearMic = useCallback(() => {
-    stopVoiceCheck();
-    stopEchoDrill();
-    stopContrastAndCompare();
+  const clearRecordingOnly = useCallback(() => {
     stopMicMeter();
     aiAbortRef.current?.abort();
     aiAbortRef.current = null;
@@ -836,24 +836,47 @@ export function IpaStudio() {
     setAiAskPasscode(false);
     setAcousticReview(null);
     micBlobRef.current = null;
-    setVoiceOutcome(null);
-    setVoiceCheckError("");
-    setWordMissStreak(0);
-    setEchoCompleted(false);
-    if (mediaRecorderRef.current?.state === "recording") {
-      mediaRecorderRef.current.stop();
+    const activeRecorder = mediaRecorderRef.current;
+    if (activeRecorder) {
+      activeRecorder.ondataavailable = null;
+      activeRecorder.onstop = null;
+      activeRecorder.onerror = null;
+      if (activeRecorder.state === "recording") {
+        try {
+          activeRecorder.stop();
+        } catch {
+          // Ignore stop on already-inactive recorder.
+        }
+      }
+      mediaRecorderRef.current = null;
     }
     mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
     mediaStreamRef.current = null;
-    mediaRecorderRef.current = null;
     if (micUrlRef.current) {
       URL.revokeObjectURL(micUrlRef.current);
       micUrlRef.current = "";
     }
     setMicRecording(false);
     setMicUrl("");
+    setMicOwnerTab(null);
     setMicError("");
-  }, [stopContrastAndCompare, stopEchoDrill, stopMicMeter, stopVoiceCheck]);
+  }, [stopMicMeter]);
+
+  const clearMic = useCallback(() => {
+    stopVoiceCheck();
+    stopEchoDrill();
+    stopContrastAndCompare();
+    clearRecordingOnly();
+    setVoiceOutcome(null);
+    setVoiceCheckError("");
+    setWordMissStreak(0);
+    setEchoCompleted(false);
+  }, [
+    clearRecordingOnly,
+    stopContrastAndCompare,
+    stopEchoDrill,
+    stopVoiceCheck,
+  ]);
 
   const speakText = useCallback(
     (text: string, customRate?: number, onDone?: () => void) => {
@@ -1964,6 +1987,7 @@ export function IpaStudio() {
           micUrlRef.current = nextUrl;
           micBlobRef.current = blob;
           setMicUrl(nextUrl);
+          setMicOwnerTab(recordTab === "transcribe" ? "transcribe" : "chart");
           setWarmupSteps((prev) => ({ ...prev, speak: true }));
           const ctx =
             recordTab === "transcribe"
@@ -2013,6 +2037,12 @@ export function IpaStudio() {
   ) => {
     const blob = micBlobRef.current;
     if (!blob) return;
+    if (acousticReview?.clarity === "silent") {
+      setAiError(
+        "Đoạn thu vừa rồi chưa có tiếng nói rõ — Gùa kiểm tra micro rồi bấm “Tự thu & nghe lại” trước khi nhờ AI nhé!",
+      );
+      return;
+    }
     const code = (passcodeOverride ?? aiSettings.passcode).trim();
     if (!code) {
       setAiAskPasscode(true);
@@ -2045,6 +2075,7 @@ export function IpaStudio() {
         code,
         controller.signal,
       );
+      if (controller.signal.aborted) return;
       if (passcodeOverride) {
         saveAiSettings({ consent: true, passcode: code });
       }
@@ -2133,36 +2164,45 @@ export function IpaStudio() {
   };
 
   // Sentence IPA lookup using Mây's built-in 94k-word dictionary + RP inflection rules
-  const runTranscribe = useCallback(async (inputText: string) => {
-    const seq = ++lookupSeqRef.current;
-    setCustomSentenceReview(null);
-    setCustomVoiceError("");
-    setReadingTokenIndex(null);
-    setShowAllTrickyChips(false);
-    const rawWords = inputText.trim().split(/\s+/).filter(Boolean).slice(0, 40);
-    if (!rawWords.length) {
-      setTokens([]);
+  const runTranscribe = useCallback(
+    async (inputText: string) => {
+      const seq = ++lookupSeqRef.current;
+      clearRecordingOnly();
+      setCustomSentenceReview(null);
+      setCustomVoiceError("");
+      setReadingTokenIndex(null);
+      setShowAllTrickyChips(false);
+      const rawWords = inputText
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 40);
+      if (!rawWords.length) {
+        setTokens([]);
+        setLookupBusy(false);
+        return;
+      }
+      setLookupBusy(true);
+      const resolved = await Promise.all(
+        rawWords.map((raw) => resolveWordPronunciation(raw, lookupSelection)),
+      );
+      if (seq !== lookupSeqRef.current) return;
+      setTokens(
+        resolved.filter(
+          (item): item is ResolvedPronunciationToken => item !== null,
+        ),
+      );
+      setLookupCount((c) => c + 1);
       setLookupBusy(false);
-      return;
-    }
-    setLookupBusy(true);
-    const resolved = await Promise.all(
-      rawWords.map((raw) => resolveWordPronunciation(raw, lookupSelection)),
-    );
-    if (seq !== lookupSeqRef.current) return;
-    setTokens(
-      resolved.filter(
-        (item): item is ResolvedPronunciationToken => item !== null,
-      ),
-    );
-    setLookupCount((c) => c + 1);
-    setLookupBusy(false);
-  }, []);
+    },
+    [clearRecordingOnly],
+  );
 
   const openTranscribeTab = () => {
     stopVoiceCheck();
     stopEchoDrill();
     stopContrastAndCompare();
+    clearRecordingOnly();
     setTab("transcribe");
     if (lookupCount === 0 && sentence.trim()) {
       void runTranscribe(sentence);
@@ -2273,6 +2313,7 @@ export function IpaStudio() {
           className={`filter ${tab === "chart" ? "active" : ""}`}
           onClick={() => {
             stopWordStep();
+            clearRecordingOnly();
             setTab("chart");
           }}
         >
@@ -2291,6 +2332,7 @@ export function IpaStudio() {
             stopEchoDrill();
             stopContrastAndCompare();
             stopWordStep();
+            clearRecordingOnly();
             setTab("pairs");
           }}
         >
@@ -2829,29 +2871,40 @@ export function IpaStudio() {
                       {sessionReport.headline}
                     </strong>
                   </div>
-                  <button
-                    type="button"
-                    className="button secondary small"
-                    onClick={() => {
-                      if (
-                        sessionReport.nextAction.tab === "chart" &&
-                        sessionReport.nextAction.soundId
-                      ) {
-                        jumpToPhonemeFromOtherTab(
-                          sessionReport.nextAction.soundId,
-                        );
-                      } else if (
-                        sessionReport.nextAction.tab === "transcribe"
-                      ) {
-                        openTranscribeTab();
-                      } else {
-                        setTab(sessionReport.nextAction.tab);
-                      }
-                    }}
-                  >
-                    {sessionReport.nextAction.label}
-                    <ArrowRight size={13} />
-                  </button>
+                  <div className="ipa-session-report-actions">
+                    <button
+                      type="button"
+                      className="button secondary small"
+                      onClick={() => {
+                        if (
+                          sessionReport.nextAction.tab === "chart" &&
+                          sessionReport.nextAction.soundId
+                        ) {
+                          jumpToPhonemeFromOtherTab(
+                            sessionReport.nextAction.soundId,
+                          );
+                        } else if (
+                          sessionReport.nextAction.tab === "transcribe"
+                        ) {
+                          openTranscribeTab();
+                        } else {
+                          setTab(sessionReport.nextAction.tab);
+                        }
+                      }}
+                    >
+                      {sessionReport.nextAction.label}
+                      <ArrowRight size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="ipa-mini-reset"
+                      title="Làm mới nhật ký phiên luyện này"
+                      aria-label="Làm mới nhận xét phiên luyện"
+                      onClick={() => setSessionEvents([])}
+                    >
+                      <RotateCcw size={12} />
+                    </button>
+                  </div>
                 </div>
                 {sessionReport.strengths.length > 0 && (
                   <div className="ipa-session-strengths">
@@ -3400,6 +3453,10 @@ export function IpaStudio() {
                           onClick={() => {
                             stopEchoDrill();
                             stopContrastAndCompare();
+                            if (ex.word !== activePracticeWord) {
+                              clearRecordingOnly();
+                              setWordMissStreak(0);
+                            }
                             setVoiceTargetWord(ex.word);
                             setVoiceOutcome(null);
                             setVoiceCheckError("");
@@ -3548,7 +3605,7 @@ export function IpaStudio() {
                     </VoiceFeedbackCard>
                   )}
 
-                  {micUrl ? (
+                  {micUrl && micOwnerTab === "chart" ? (
                     <div className="ipa-mic-playback">
                       <div className="ipa-mic-playback-head">
                         <span className="ipa-mic-hint">
@@ -3601,6 +3658,19 @@ export function IpaStudio() {
                             className="ipa-ai-passcode-input"
                             value={aiPasscodeDraft}
                             onChange={(e) => setAiPasscodeDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (
+                                e.key === "Enter" &&
+                                !aiBusy &&
+                                aiPasscodeDraft.trim().length >=
+                                  MIN_PASSCODE_LENGTH
+                              ) {
+                                e.preventDefault();
+                                void runAiAudioCoach("word", aiPasscodeDraft);
+                              } else if (e.key === "Escape") {
+                                setAiAskPasscode(false);
+                              }
+                            }}
                             placeholder={`Nhập mã chấm AI (≥ ${MIN_PASSCODE_LENGTH} ký tự)`}
                             aria-label="Mã chấm AI của Mây"
                           />
@@ -3617,6 +3687,13 @@ export function IpaStudio() {
                             }
                           >
                             Nghe &amp; nhận xét
+                          </button>
+                          <button
+                            type="button"
+                            className="button ghost small"
+                            onClick={() => setAiAskPasscode(false)}
+                          >
+                            Đóng
                           </button>
                         </div>
                       )}
@@ -3721,8 +3798,8 @@ export function IpaStudio() {
                   <p className="ipa-tech-meta">
                     <strong>Phân loại ngữ âm:</strong> {phoneme.category} ·{" "}
                     {phoneme.mouth.velumOpen
-                      ? "Ngạc mềm hạ (âm mũi)"
-                      : "Ngạc mềm nâng (âm miệng)"}
+                      ? "Nắp chắn mũi hạ (âm mũi)"
+                      : "Nắp chắn mũi nâng (âm miệng)"}
                   </p>
                   {/* Targeted Vietnamese L1 tip */}
                   <div className="ipa-vi-tip">
@@ -4541,7 +4618,10 @@ export function IpaStudio() {
                 rows={2}
                 lang="en"
                 value={sentence}
-                onChange={(event) => setSentence(event.target.value)}
+                onChange={(event) => {
+                  setSentence(event.target.value);
+                  if (micOwnerTab === "transcribe") clearRecordingOnly();
+                }}
                 placeholder="Ví dụ: I think I usually wake up early to walk to work..."
               />
               <div className="ipa-transcribe-actions">
@@ -4716,7 +4796,7 @@ export function IpaStudio() {
               </div>
             )}
 
-            {micUrl && (
+            {micUrl && micOwnerTab === "transcribe" && (
               <div className="ipa-mic-playback" style={{ marginTop: 10 }}>
                 <div className="ipa-mic-playback-head">
                   <span className="ipa-mic-hint">
@@ -4767,6 +4847,18 @@ export function IpaStudio() {
                       className="ipa-ai-passcode-input"
                       value={aiPasscodeDraft}
                       onChange={(e) => setAiPasscodeDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (
+                          e.key === "Enter" &&
+                          !aiBusy &&
+                          aiPasscodeDraft.trim().length >= MIN_PASSCODE_LENGTH
+                        ) {
+                          e.preventDefault();
+                          void runAiAudioCoach("sentence", aiPasscodeDraft);
+                        } else if (e.key === "Escape") {
+                          setAiAskPasscode(false);
+                        }
+                      }}
                       placeholder={`Nhập mã chấm AI (≥ ${MIN_PASSCODE_LENGTH} ký tự)`}
                       aria-label="Mã chấm AI của Mây"
                     />
@@ -4782,6 +4874,13 @@ export function IpaStudio() {
                       }
                     >
                       Nghe &amp; nhận xét
+                    </button>
+                    <button
+                      type="button"
+                      className="button ghost small"
+                      onClick={() => setAiAskPasscode(false)}
+                    >
+                      Đóng
                     </button>
                   </div>
                 )}

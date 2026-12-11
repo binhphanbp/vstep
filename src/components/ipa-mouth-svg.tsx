@@ -243,8 +243,8 @@ export function IpaMouthSvg({ phoneme, progress, playing }: Props) {
 
   const diagramTitle = `Mặt cắt dọc khoang miệng cho âm /${phoneme.symbol}/ (${phoneme.anchor.word}): ${mouth.placeLabel}. ${
     mouth.velumOpen
-      ? "Ngạc mềm hạ, luồng hơi đi lên mũi."
-      : "Ngạc mềm nâng, lối lên mũi đóng."
+      ? "Nắp chắn mũi hạ, luồng hơi đi lên mũi."
+      : "Nắp chắn mũi nâng, lối lên mũi đóng."
   } ${voiced ? "Dây thanh rung." : "Dây thanh đứng yên."}`;
 
   return (

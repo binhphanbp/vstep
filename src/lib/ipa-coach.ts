@@ -502,7 +502,7 @@ export const PHONEME_COACH: Record<string, PhonemeCoach> = {
   },
   t: {
     viBridge:
-      "Đầu lưỡi chạm gờ lợi sau răng trên rồi BẬT GIÓ SẮC (không giống “t” bẹt tiếng Việt).",
+      "Đầu lưỡi chạm chân răng trên rồi BẬT GIÓ SẮC (không giống “t” bẹt tiếng Việt).",
     handCheck: {
       kind: "palm",
       label: "Tay trước miệng",
@@ -515,16 +515,16 @@ export const PHONEME_COACH: Record<string, PhonemeCoach> = {
     },
     confusionTraps: ["d", "dee", "day", "sea", "see", "key"],
     trapFix:
-      "Gùa đặt đầu lưỡi chạm gờ lợi phía sau răng cửa trên và bật một luồng gió rõ ra tay nhé!",
+      "Gùa đặt đầu lưỡi chạm chân răng cửa trên và bật một luồng gió rõ ra tay nhé!",
     homophones: ["tea", "tee", "t"],
   },
   d: {
     viBridge:
-      "Đặt lưỡi y hệt /t/ (sau gờ lợi răng trên) nhưng RUNG cổ họng, không bật gió.",
+      "Đặt lưỡi y hệt /t/ (sau chân răng trên) nhưng RUNG cổ họng, không bật gió.",
     handCheck: {
       kind: "throat",
       label: "Chạm cổ họng",
-      cue: "Đặt tay lên cổ họng: cảm nhận độ rung rõ ngay lúc đầu lưỡi tách khỏi gờ lợi.",
+      cue: "Đặt tay lên cổ họng: cảm nhận độ rung rõ ngay lúc đầu lưỡi tách khỏi chân răng trên.",
     },
     miniSentence: {
       text: "Dad walked the dog down the garden.",
@@ -533,7 +533,7 @@ export const PHONEME_COACH: Record<string, PhonemeCoach> = {
     },
     confusionTraps: ["talk", "tog", "dock", "log"],
     trapFix:
-      "Gùa đặt tay lên cổ cho rung rõ và bật nhẹ lưỡi khỏi gờ lợi (đặc biệt nhớ đọc nhẹ /d/ cuối từ) nhé!",
+      "Gùa đặt tay lên cổ cho rung rõ và bật nhẹ lưỡi khỏi chân răng trên (đặc biệt nhớ đọc nhẹ /d/ cuối từ) nhé!",
   },
   tsh: {
     viBridge:
@@ -767,7 +767,7 @@ export const PHONEME_COACH: Record<string, PhonemeCoach> = {
   },
   n: {
     viBridge:
-      "Y hệt chữ “n” tiếng Việt — đặt đầu lưỡi chạm gờ lợi răng trên để hơi thoát lên mũi.",
+      "Y hệt chữ “n” tiếng Việt — đặt đầu lưỡi chạm chân răng trên để hơi thoát lên mũi.",
     handCheck: {
       kind: "nose",
       label: "Chạm cánh mũi",
@@ -779,7 +779,8 @@ export const PHONEME_COACH: Record<string, PhonemeCoach> = {
       focusWords: ["Nine", "nice", "neighbours", "near", "now"],
     },
     confusionTraps: ["how", "cow", "allow", "low"],
-    trapFix: "Gùa chạm chắc đầu lưỡi lên gờ lợi trên và ngân nhẹ qua mũi nhé!",
+    trapFix:
+      "Gùa chạm chắc đầu lưỡi lên chân răng trên và ngân nhẹ qua mũi nhé!",
   },
   ng: {
     viBridge:
@@ -787,7 +788,7 @@ export const PHONEME_COACH: Record<string, PhonemeCoach> = {
     handCheck: {
       kind: "nose",
       label: "Chạm cánh mũi",
-      cue: "Nâng cuống lưỡi chạm ngạc mềm, chạm cánh mũi thấy rung êm (bịt mũi lại âm sẽ tắt).",
+      cue: "Nâng cuống lưỡi chạm cuối vòm miệng, chạm cánh mũi thấy rung êm (bịt mũi lại âm sẽ tắt).",
     },
     miniSentence: {
       text: "She loves singing long morning songs.",
@@ -817,7 +818,7 @@ export const PHONEME_COACH: Record<string, PhonemeCoach> = {
   },
   l: {
     viBridge:
-      "Đầu lưỡi chạm chắc gờ lợi sau răng trên (cả ở cuối từ như feel, school cũng phải chạm lưỡi lên!).",
+      "Đầu lưỡi chạm chắc chân răng trên (cả ở cuối từ như feel, school cũng phải chạm lưỡi lên!).",
     handCheck: {
       kind: "mirror",
       label: "Đầu lưỡi chạm lợi",
@@ -829,8 +830,7 @@ export const PHONEME_COACH: Record<string, PhonemeCoach> = {
       focusWords: ["really", "love", "little", "clear", "lakes"],
     },
     confusionTraps: ["rough", "dove", "glove", "rub", "of"],
-    trapFix:
-      "Gùa chạm rõ đầu lưỡi vào gờ lợi ngay sau răng cửa trên rồi mới thả âm nhé!",
+    trapFix: "Gùa chạm rõ đầu lưỡi vào chân răng cửa trên rồi mới thả âm nhé!",
   },
   r: {
     viBridge:
@@ -1738,7 +1738,7 @@ export function confidenceMessageForMastered(masteredCount: number): string {
     return "Chỉ cần thử 1 âm đầu tiên — chưa cần hoàn hảo ngay đâu!";
   }
   if (masteredCount < 4) {
-    return `Khởi đầu rất êm (${masteredCount}/44 âm)! Miệng đang dần quen khẩu hình mới rồi đó.`;
+    return `Khởi đầu rất êm (${masteredCount}/44 âm) — miệng đang quen dần rồi!`;
   }
   if (masteredCount < 16) {
     return `Tuyệt vời (${masteredCount}/44 âm)! Gùa đang nắm gọn nhóm âm giúp giọng nói tiếng Anh rõ nét hơn hẳn.`;
@@ -2168,7 +2168,7 @@ export const WRONG_VS_RIGHT_CONTRASTS: Record<string, WrongVsRightContrast> = {
     wrongIpa: "/deɪ/",
     rightWord: "tea",
     rightIpa: "/tiː/",
-    tip: "Đặt lưỡi sau gờ lợi răng trên và bật gió sắc.",
+    tip: "Đặt lưỡi sau chân răng trên và bật gió sắc.",
   },
   k: {
     wrongWord: "goal",
@@ -2182,7 +2182,7 @@ export const WRONG_VS_RIGHT_CONTRASTS: Record<string, WrongVsRightContrast> = {
     wrongIpa: "/raɪt/",
     rightWord: "light",
     rightIpa: "/laɪt/",
-    tip: "Đầu lưỡi chạm chắc lên gờ lợi sau răng trên.",
+    tip: "Đầu lưỡi chạm chắc lên chân răng trên.",
   },
   r: {
     wrongWord: "light",
@@ -2794,10 +2794,16 @@ export function buildSessionCoachReport(
         ? `Tiến bộ rõ rệt! Gùa đã làm chủ ${clearCount}/${totalAttempts} lượt và tìm ra đúng điểm cần chỉnh.`
         : `Khởi động rất dũng cảm (${totalAttempts} lượt luyện)! Miệng đang quen dần khẩu hình mới rồi đó.`;
 
+  const missedSound = missedSoundIds[0]
+    ? IPA_PHONEMES.find((p) => p.id === missedSoundIds[0])
+    : undefined;
+
   const nextAction: SessionCoachReport["nextAction"] =
     missedSoundIds.length > 0
       ? {
-          label: "Ôn lại âm vừa vấp trên Tab 1",
+          label: missedSound
+            ? `Luyện lại âm /${missedSound.symbol}/`
+            : "Ôn lại âm vừa vấp",
           tab: "chart",
           soundId: missedSoundIds[0],
         }

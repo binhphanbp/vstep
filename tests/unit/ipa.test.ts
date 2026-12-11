@@ -686,28 +686,64 @@ describe("44-phoneme British IPA dataset and helpers", () => {
     expect(idealSentRes.clarity).toBe("clear");
     expect(idealSentRes.praise).toContain("vừa tai");
 
-    // Server route handler handleIpaCoach: config gate, passcode gate, validation, and mocked Gemini 200
+    // Zero anatomy jargon across all 44 phonemes & beginner coach cards + clean "takes" verb meaning
+    const jargonRe = /gờ lợi|ngạc cứng|ngạc mềm/i;
+    for (const p of IPA_PHONEMES) {
+      expect(jargonRe.test(p.viTip), `viTip ${p.id}`).toBe(false);
+      expect(jargonRe.test(p.mouth.placeLabel), `placeLabel ${p.id}`).toBe(
+        false,
+      );
+      for (const s of p.steps) {
+        expect(jargonRe.test(s), `step ${p.id}`).toBe(false);
+      }
+      for (const ph of p.mouth.phases) {
+        expect(jargonRe.test(ph), `phase ${p.id}`).toBe(false);
+      }
+      const c = getPhonemeCoach(p);
+      expect(jargonRe.test(c.viBridge), `viBridge ${p.id}`).toBe(false);
+      expect(jargonRe.test(c.handCheck.cue), `handCheck ${p.id}`).toBe(false);
+      expect(jargonRe.test(c.trapFix), `trapFix ${p.id}`).toBe(false);
+    }
+    const takesResolved = await resolveWordPronunciation("takes", async () => ({
+      word: "take",
+      matchedForm: "takes",
+      ipa: "/teɪk/",
+      pos: "n.",
+      meaning: "sự cầm, sự nắm",
+    }));
+    expect(takesResolved?.ipa).toBe("/teɪks/");
+    expect(takesResolved?.meaning).toContain("lấy");
+
+    // Server route handler handleIpaCoach: config gate, passcode gate, 2-step blind silence gate, and grounded review
+    let reviewStepCalled = false;
     const fakeDeps = (overrides?: Partial<GradeDeps>): GradeDeps => ({
       env: {
         GEMINI_API_KEY: "test-key",
         GRADER_PASSCODE: "123456789012",
       },
       limiter: new GradeLimiter(20, 2),
-      generate: () => async () => ({
-        status: "reviewed",
-        verdict: "gan-chuan",
-        clarityScore: 8,
-        heardAs: "sin",
-        praise: "Giọng đọc rõ ràng và tự tin!",
-        issues: [
-          {
-            sound: "/θ/",
-            detail: "Đầu lưỡi hơi thụt vào trong nên nghe gần sang /s/.",
-            fix: "Thò đầu lưỡi nhẹ ra giữa 2 răng cửa rồi thổi gió êm.",
-          },
-        ],
-        nextStep: "Nói chậm từ “thin” 2 lần với đầu lưỡi giữa 2 răng.",
-      }),
+      generate: () => async (req) => {
+        if (req.label === "ipa-coach-transcribe") {
+          return { hasSpeech: true, transcript: "sin" };
+        }
+        reviewStepCalled = true;
+        return {
+          status: "reviewed",
+          // Intentionally claim "chuan" while listing an issue to verify server self-consistency clamp -> "gan-chuan"
+          verdict: "chuan",
+          clarityScore: 8,
+          heardAs: "sin",
+          praise: "Giọng đọc rõ ràng và tự tin!",
+          issues: [
+            {
+              sound: "/θ/",
+              detail: "Đầu lưỡi hơi thụt vào trong nên nghe gần sang /s/.",
+              fix: "Thò đầu lưỡi nhẹ ra giữa 2 răng cửa rồi thổi gió êm.",
+            },
+          ],
+          nextStep: "Nói chậm từ “thin” 2 lần với đầu lưỡi giữa 2 răng.",
+        };
+      },
       ...overrides,
     });
 
@@ -742,6 +778,42 @@ describe("44-phoneme British IPA dataset and helpers", () => {
     );
     expect(badMimeRes.status).toBe(415);
 
+    // Blind silence gate: non-speech/silence returns status="silent" & clarityScore=1 WITHOUT calling Step 2
+    let secondCallOnSilence = false;
+    const silentForm = new FormData();
+    silentForm.set(
+      "meta",
+      JSON.stringify({ mode: "word", target: "thin", soundSymbol: "θ" }),
+    );
+    silentForm.set(
+      "audio",
+      new File([new Uint8Array(700)], "tone.wav", { type: "audio/wav" }),
+    );
+    const silentApiRes = await handleIpaCoach(
+      new Request("https://local/api/ipa/coach", {
+        method: "POST",
+        headers: { [PASSCODE_HEADER]: "123456789012" },
+        body: silentForm,
+      }),
+      fakeDeps({
+        generate: () => async (req) => {
+          if (req.label === "ipa-coach-transcribe") {
+            return { hasSpeech: false, transcript: "" };
+          }
+          secondCallOnSilence = true;
+          throw new Error("Step 2 must not be invoked for non-speech audio");
+        },
+      }),
+    );
+    expect(silentApiRes.status).toBe(200);
+    expect(secondCallOnSilence).toBe(false);
+    const silentBody = (await silentApiRes.json()) as {
+      review: { status: string; verdict: string; clarityScore: number };
+    };
+    expect(silentBody.review.status).toBe("silent");
+    expect(silentBody.review.verdict).toBe("can-chinh");
+    expect(silentBody.review.clarityScore).toBe(1);
+
     const okForm = new FormData();
     okForm.set(
       "meta",
@@ -765,6 +837,7 @@ describe("44-phoneme British IPA dataset and helpers", () => {
       fakeDeps(),
     );
     expect(okRes.status).toBe(200);
+    expect(reviewStepCalled).toBe(true);
     const okBody = (await okRes.json()) as {
       review: { clarityScore: number; verdict: string; issues: unknown[] };
     };

@@ -140,7 +140,7 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
     ],
     steps: [
       "Kéo nhẹ hai khóe miệng sang ngang như đang mỉm cười, hai hàm răng gần chạm nhau.",
-      "Nâng phần thân lưỡi trước lên thật cao gần ngạc cứng nhưng không chạm vào.",
+      "Nâng phần thân lưỡi trước lên thật cao gần vòm miệng trên nhưng không chạm vào.",
       "Rung dây thanh và giữ âm kéo dài hơn khoảng 1,5 lần so với âm ngắn /ɪ/.",
     ],
     viTip:
@@ -165,7 +165,7 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       placeLabel: "Thân lưỡi trước nâng cao · môi căng cười",
       phases: [
         "Kéo nhẹ khóe miệng sang hai bên",
-        "Nâng lưỡi trước lên cao sát ngạc cứng",
+        "Nâng lưỡi trước lên cao sát vòm miệng trên",
         "Rung dây thanh, giữ luồng hơi dài đều",
       ],
     },
@@ -272,7 +272,7 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       placeLabel: "Sau lưỡi nâng vừa · môi tròn thả lỏng",
       phases: [
         "Tròn môi nhẹ nhàng, không căng cứng",
-        "Nâng phần sau lưỡi gần ngạc mềm",
+        "Nâng phần sau lưỡi gần cuối vòm miệng",
         "Rung dây thanh, ngắt âm thật gọn",
       ],
     },
@@ -316,7 +316,7 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
     ],
     steps: [
       "Chu tròn hai môi gọn về phía trước tạo khẩu hình nhỏ như ống hút.",
-      "Đẩy phần sau lưỡi lùi về phía sau và nâng lên cao sát ngạc mềm.",
+      "Đẩy phần sau lưỡi lùi về phía sau và nâng lên cao sát cuối vòm miệng.",
       "Rung dây thanh và kéo dài luồng hơi đều, rõ.",
     ],
     viTip:
@@ -1345,7 +1345,7 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
     spellings: ["p (pen, open, stop)", "pp (happy, apple, support)"],
     steps: [
       "Mím chặt hai môi trên và môi dưới để chặn toàn bộ luồng hơi bên trong.",
-      "Nâng ngạc mềm đóng lối lên mũi, giữ dây thanh hoàn toàn ĐỨNG YÊN.",
+      "Nâng nắp chắn mũi đóng lối lên mũi, giữ dây thanh hoàn toàn ĐỨNG YÊN.",
       "Bật mở hai môi thật dứt khoát để luồng gió thoát ra mạnh (làm bay tờ giấy trước miệng!).",
     ],
     viTip:
@@ -1476,12 +1476,12 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       "-ed sau âm vô thanh (worked, watched)",
     ],
     steps: [
-      "Đặt đầu lưỡi ấn kín vào gờ lợi ngay phía sau răng cửa trên (KHÔNG chạm vào mặt răng).",
+      "Đặt đầu lưỡi ấn kín vào chân răng cửa trên (KHÔNG chạm vào mặt răng).",
       "Giữ dây thanh đứng yên hoàn toàn, nén hơi sau đầu lưỡi.",
       "Hạ nhanh đầu lưỡi để bật ra luồng hơi sắc, gọn.",
     ],
     viTip:
-      "Khác chữ “t” tiếng Việt ở 2 chỗ: đầu lưỡi đặt lùi lên gờ lợi (chứ không tì sát mặt răng) và bật hơi gió rõ khi đứng đầu từ (“tea, time”) hoặc cuối từ (“cat, night”).",
+      "Khác chữ “t” tiếng Việt ở 2 chỗ: đầu lưỡi đặt lùi lên chân răng trên (chứ không tì sát mặt răng) và bật hơi gió rõ khi đứng đầu từ (“tea, time”) hoặc cuối từ (“cat, night”).",
     bbcQuery: "consonant t tea",
     mouth: {
       start: {
@@ -1508,9 +1508,9 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       paperMove: 0.88,
       placeX: 136,
       placeY: 92,
-      placeLabel: "Đầu lưỡi chặn gờ lợi · bật hơi sắc",
+      placeLabel: "Đầu lưỡi chặn chân răng trên · bật hơi sắc",
       phases: [
-        "Đầu lưỡi ấn kín vào gờ lợi sau răng trên",
+        "Đầu lưỡi ấn kín vào chân răng trên",
         "Nén hơi phía sau lưỡi, dây thanh đứng yên",
         "Hạ bật đầu lưỡi: luồng hơi thoát mạnh ra ngoài",
       ],
@@ -1543,7 +1543,7 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       "-ed sau âm hữu thanh (lived, called)",
     ],
     steps: [
-      "Đặt đầu lưỡi chạm gờ lợi sau răng cửa trên giống hệt /t/.",
+      "Đặt đầu lưỡi chạm chân răng cửa trên giống hệt /t/.",
       "Rung dây thanh ở cổ họng (sờ tay lên cổ sẽ cảm thấy rung rõ).",
       "Hạ đầu lưỡi nhẹ nhàng, ít hơi gió bật ra ngoài.",
     ],
@@ -1575,9 +1575,9 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       paperMove: 0.2,
       placeX: 136,
       placeY: 92,
-      placeLabel: "Đầu lưỡi chạm gờ lợi · rung dây thanh",
+      placeLabel: "Đầu lưỡi chạm chân răng trên · rung dây thanh",
       phases: [
-        "Đặt đầu lưỡi chạm gờ lợi sau răng trên",
+        "Đặt đầu lưỡi chạm chân răng trên",
         "Rung dây thanh ở cổ họng trước khi mở",
         "Hạ đầu lưỡi thả âm /d/ êm, không bật hơi mạnh",
       ],
@@ -1611,7 +1611,7 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
     ],
     steps: [
       "Chu tròn hai môi về phía trước giống chuẩn bị nói âm /ʃ/.",
-      "Chặn hơi bằng đầu và mặt lưỡi ép sát phía sau gờ lợi, dây thanh đứng yên.",
+      "Chặn hơi bằng đầu và mặt lưỡi ép sát phía sau chân răng trên, dây thanh đứng yên.",
       "Bật mở lưỡi để hơi ma sát thoát mạnh ra ngoài — mạnh và sắc hơn chữ “ch” tiếng Việt.",
     ],
     viTip:
@@ -1642,9 +1642,9 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       paperMove: 0.84,
       placeX: 148,
       placeY: 92,
-      placeLabel: "Chặn sau gờ lợi · chu môi bật xát",
+      placeLabel: "Chặn sau chân răng trên · chu môi bật xát",
       phases: [
-        "Chu môi tròn, mặt lưỡi chặn kín sau gờ lợi",
+        "Chu môi tròn, mặt lưỡi chặn kín sau chân răng trên",
         "Nén hơi không rung cổ họng",
         "Bật nhẹ lưỡi tạo luồng hơi xát sắc mạnh",
       ],
@@ -1677,7 +1677,7 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       "dge (bridge, knowledge)",
     ],
     steps: [
-      "Chu tròn hai môi và đặt lưỡi chặn sau gờ lợi y hệt khẩu hình /tʃ/.",
+      "Chu tròn hai môi và đặt lưỡi chặn sau chân răng trên y hệt khẩu hình /tʃ/.",
       "Rung mạnh dây thanh ở cổ họng ngay lúc bật mở lưỡi.",
       "Hơi thoát ra vừa phải, dày giọng (đặc biệt nhớ đọc rõ âm này ở cuối từ như “page, college”).",
     ],
@@ -1709,9 +1709,9 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       paperMove: 0.35,
       placeX: 148,
       placeY: 92,
-      placeLabel: "Chặn sau gờ lợi · chu môi rung dây thanh",
+      placeLabel: "Chặn sau chân răng trên · chu môi rung dây thanh",
       phases: [
-        "Chu môi tròn, đặt lưỡi chặn sau gờ lợi",
+        "Chu môi tròn, đặt lưỡi chặn sau chân răng trên",
         "Rung dây thanh mạnh ngay tại cổ họng",
         "Mở khe hẹp đẩy âm /dʒ/ dày và vang",
       ],
@@ -1745,7 +1745,7 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       "ch / qu (school, quick)",
     ],
     steps: [
-      "Nâng phần sau (cuống) lưỡi ép kín lên ngạc mềm ở phía sau vòm miệng.",
+      "Nâng phần sau (cuống) lưỡi ép kín lên cuối vòm miệng.",
       "Giữ dây thanh đứng yên, giữ hơi nén phía sau điểm chặn.",
       "Hạ nhanh cuống lưỡi để bật ra một luồng gió rõ nét (nhất là đầu từ như “car, coffee”).",
     ],
@@ -1777,9 +1777,9 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       paperMove: 0.85,
       placeX: 242,
       placeY: 96,
-      placeLabel: "Cuống lưỡi chặn ngạc mềm · bật hơi mạnh",
+      placeLabel: "Cuống lưỡi chặn cuối vòm miệng · bật hơi mạnh",
       phases: [
-        "Nâng cuống lưỡi chặn kín phần ngạc mềm",
+        "Nâng cuống lưỡi chặn kín cuối vòm miệng",
         "Nén hơi phía sau cổ họng, dây thanh đứng yên",
         "Hạ bật cuống lưỡi phóng luồng hơi sắc ra ngoài",
       ],
@@ -1807,12 +1807,12 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       "gu / gh (guest, ghost)",
     ],
     steps: [
-      "Nâng cuống lưỡi chạm kín ngạc mềm y hệt vị trí của /k/.",
+      "Nâng cuống lưỡi chạm kín cuối vòm miệng y hệt vị trí của /k/.",
       "Rung dây thanh ở cổ họng ngay khi chuẩn bị mở lưỡi.",
       "Hạ cuống lưỡi êm, không bật gió mạnh.",
     ],
     viTip:
-      "Khác với chữ “g” tiếng Việt (vốn là âm xát mềm), /g/ tiếng Anh bật dứt khoát từ ngạc mềm và cần đọc nhẹ rõ cả ở cuối từ như “big, bag, dog”.",
+      "Khác với chữ “g” tiếng Việt (vốn là âm xát mềm), /g/ tiếng Anh bật dứt khoát từ cuối vòm miệng và cần đọc nhẹ rõ cả ở cuối từ như “big, bag, dog”.",
     bbcQuery: "consonant g go",
     mouth: {
       start: {
@@ -1839,9 +1839,9 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       paperMove: 0.22,
       placeX: 242,
       placeY: 96,
-      placeLabel: "Cuống lưỡi chạm ngạc mềm · rung dây thanh",
+      placeLabel: "Cuống lưỡi chạm cuối vòm miệng · rung dây thanh",
       phases: [
-        "Nâng cuống lưỡi chạm kín phần ngạc mềm",
+        "Nâng cuống lưỡi chạm kín cuối vòm miệng",
         "Rung dây thanh ở cổ họng rõ ràng",
         "Hạ cuống lưỡi thả âm /g/ êm và chắc",
       ],
@@ -1978,7 +1978,7 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
     spellings: ["th (think, three, month, bath, birthday, both)"],
     steps: [
       "Đưa đầu lưỡi nhô nhẹ ra kẹp hờ giữa hai hàm răng cửa trên và dưới (KHÔNG cắn chặt).",
-      "Giữ dây thanh hoàn toàn đứng yên, nâng ngạc mềm đóng lối lên mũi.",
+      "Giữ dây thanh hoàn toàn đứng yên, nâng nắp chắn mũi đóng lối lên mũi.",
       "Thổi nhẹ một luồng hơi gió êm trượt qua kẽ lưỡi và răng cửa trên.",
     ],
     viTip:
@@ -2039,7 +2039,7 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       "Đẩy hơi êm qua khe lưỡi-răng, chuyển nhanh sang nguyên âm kế tiếp.",
     ],
     viTip:
-      "Người Việt hay đọc “this, that, they” thành “dít, dát, dây” (đầu lưỡi đập vào gờ lợi). Chỉ cần đẩy đầu lưỡi ra chạm nhẹ cạnh răng cửa rồi rung cổ là “they” lập tức khác hẳn “day”!",
+      "Người Việt hay đọc “this, that, they” thành “dít, dát, dây” (đầu lưỡi đập vào chân răng trên). Chỉ cần đẩy đầu lưỡi ra chạm nhẹ cạnh răng cửa rồi rung cổ là “they” lập tức khác hẳn “day”!",
     bbcQuery: "consonant th this",
     mouth: {
       start: {
@@ -2094,7 +2094,7 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
     ],
     steps: [
       "Khép gần hai hàm răng, kéo nhẹ môi giống mỉm cười (KHÔNG chu môi).",
-      "Đưa đầu lưỡi lên rất sát gờ lợi sau răng trên nhưng chừa rãnh hẹp ở giữa.",
+      "Đưa đầu lưỡi lên rất sát chân răng trên nhưng chừa rãnh hẹp ở giữa.",
       "Giữ dây thanh đứng yên, thổi luồng hơi sắc và mảnh nghe “xì” rõ.",
     ],
     viTip:
@@ -2116,10 +2116,10 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       paperMove: 0.64,
       placeX: 136,
       placeY: 98,
-      placeLabel: "Khe hẹp tại gờ lợi · môi mở cười · tiếng gió sắc",
+      placeLabel: "Khe hẹp tại chân răng trên · môi mở cười · tiếng gió sắc",
       phases: [
         "Khép gần hai hàm răng, môi hơi kéo ngang",
-        "Đầu lưỡi áp sát gờ lợi tạo rãnh hẹp ở giữa",
+        "Đầu lưỡi áp sát chân răng trên tạo rãnh hẹp ở giữa",
         "Dây thanh đứng yên, thổi luồng hơi gió sắc /s/",
       ],
     },
@@ -2173,9 +2173,9 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       paperMove: 0.34,
       placeX: 136,
       placeY: 98,
-      placeLabel: "Khe hẹp tại gờ lợi · rung dây thanh vo ve",
+      placeLabel: "Khe hẹp tại chân răng trên · rung dây thanh vo ve",
       phases: [
-        "Giữ răng và đầu lưỡi sát gờ lợi như /s/",
+        "Giữ răng và đầu lưỡi sát chân răng trên như /s/",
         "Rung dây thanh tạo tiếng “zzz” như ong bay",
         "Đẩy luồng hơi xát hữu thanh đều đặn",
       ],
@@ -2209,7 +2209,7 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
     ],
     steps: [
       "Chu tròn hai môi nhô rõ về phía trước như động tác ra hiệu “suỵt!” giữ im lặng.",
-      "Kéo đầu lưỡi lùi nhẹ ra sau gờ lợi, nâng mặt lưỡi gần vòm miệng.",
+      "Kéo đầu lưỡi lùi nhẹ ra sau chân răng trên, nâng mặt lưỡi gần vòm miệng.",
       "Dây thanh đứng yên, thổi luồng hơi rộng và êm đi qua kẽ lưỡi.",
     ],
     viTip:
@@ -2231,10 +2231,10 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       paperMove: 0.72,
       placeX: 152,
       placeY: 98,
-      placeLabel: "Lưỡi lùi sau gờ lợi · môi chu tròn “suỵt!”",
+      placeLabel: "Lưỡi lùi sau chân răng trên · môi chu tròn “suỵt!”",
       phases: [
         "Chu tròn hai môi nhô về phía trước",
-        "Đưa mặt lưỡi nâng sát vùng sau gờ lợi",
+        "Đưa mặt lưỡi nâng sát sau chân răng trên",
         "Dây thanh đứng yên, thổi hơi rộng êm “shhh”",
       ],
     },
@@ -2276,7 +2276,7 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       "su (usually, casual)",
     ],
     steps: [
-      "Chu tròn hai môi và đặt lưỡi sau gờ lợi y hệt khẩu hình âm /ʃ/.",
+      "Chu tròn hai môi và đặt lưỡi sau chân răng trên y hệt khẩu hình âm /ʃ/.",
       "Đặt tay lên cổ họng và rung dây thanh thật rõ.",
       "Đẩy luồng hơi xát trầm, ấm và mượt (không chặn bật như /dʒ/).",
     ],
@@ -2299,9 +2299,9 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       paperMove: 0.36,
       placeX: 152,
       placeY: 98,
-      placeLabel: "Chu môi sau gờ lợi · rung dây thanh trầm",
+      placeLabel: "Chu môi sau chân răng trên · rung dây thanh trầm",
       phases: [
-        "Chu môi tròn và nâng lưỡi sau gờ lợi như /ʃ/",
+        "Chu môi tròn và nâng lưỡi sau chân răng trên như /ʃ/",
         "Rung dây thanh ở cổ họng rõ ràng",
         "Đẩy luồng hơi xát mềm, vang và liên tục",
       ],
@@ -2336,7 +2336,7 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
     ],
     steps: [
       "Khép nhẹ nhưng kín cả hai môi trên và dưới.",
-      "Hạ ngạc mềm xuống để mở lối thông lên khoang mũi.",
+      "Hạ nắp chắn mũi để mở lối thông lên khoang mũi.",
       "Rung dây thanh và đẩy toàn bộ luồng hơi vang đi qua đường mũi.",
     ],
     viTip:
@@ -2359,10 +2359,10 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       paperMove: 0.14,
       placeX: 112,
       placeY: 124,
-      placeLabel: "Hai môi khép kín · ngạc mềm hạ: hơi lên mũi",
+      placeLabel: "Hai môi khép kín · nắp chắn mũi hạ: hơi lên mũi",
       phases: [
         "Khép kín hai môi chặn đường hơi qua miệng",
-        "Ngạc mềm hạ xuống mở lối thông lên mũi",
+        "Nắp chắn mũi hạ xuống mở lối thông lên mũi",
         "Rung dây thanh, luồng âm vang đi qua mũi",
       ],
     },
@@ -2393,12 +2393,12 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       "kn (know, knee)",
     ],
     steps: [
-      "Mở nhẹ môi, đặt đầu lưỡi áp kín vào gờ lợi ngay sau răng cửa trên.",
-      "Hạ ngạc mềm để luồng hơi rẽ lên khoang mũi.",
+      "Mở nhẹ môi, đặt đầu lưỡi áp kín vào chân răng cửa trên.",
+      "Hạ nắp chắn mũi để luồng hơi rẽ lên khoang mũi.",
       "Rung dây thanh, giữ âm vang đều qua mũi.",
     ],
     viTip:
-      "Lưu ý khi /n/ ở cuối từ (“plan, phone, green”), hãy đưa đầu lưỡi chạm hẳn lên gờ lợi chứ đừng đọc ngả sang “ng” (/ŋ/).",
+      "Lưu ý khi /n/ ở cuối từ (“plan, phone, green”), hãy đưa đầu lưỡi chạm hẳn lên chân răng trên chứ đừng đọc ngả sang “ng” (/ŋ/).",
     bbcQuery: "consonant n now",
     mouth: {
       start: {
@@ -2416,10 +2416,10 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       paperMove: 0.14,
       placeX: 136,
       placeY: 92,
-      placeLabel: "Đầu lưỡi chặn gờ lợi · hơi vang lên mũi",
+      placeLabel: "Đầu lưỡi chặn chân răng trên · hơi vang lên mũi",
       phases: [
-        "Đầu lưỡi áp kín vào gờ lợi chặn lối miệng",
-        "Ngạc mềm hạ xuống mở khoang mũi",
+        "Đầu lưỡi áp kín vào chân răng trên chặn lối miệng",
+        "Nắp chắn mũi hạ xuống mở khoang mũi",
         "Rung dây thanh đẩy hơi ngân nhẹ qua mũi",
       ],
     },
@@ -2455,7 +2455,7 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
     ],
     steps: [
       "Mở nhẹ miệng, thả đầu lưỡi xuống thấp tự nhiên.",
-      "Nâng cuống lưỡi áp kín vào ngạc mềm (vị trí của /g/) đồng thời hạ ngạc mềm mở lối mũi.",
+      "Nâng cuống lưỡi áp kín vào cuối vòm miệng (vị trí của /g/) đồng thời hạ nắp chắn mũi mở lối mũi.",
       "Rung dây thanh để hơi thoát êm qua mũi — KHÔNG bật thêm âm /g/ ở cuối từ như “sing”!",
     ],
     viTip:
@@ -2477,10 +2477,10 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       paperMove: 0.14,
       placeX: 242,
       placeY: 96,
-      placeLabel: "Cuống lưỡi chạm ngạc mềm · hơi thoát mũi",
+      placeLabel: "Cuống lưỡi chạm cuối vòm miệng · hơi thoát mũi",
       phases: [
         "Nâng cuống lưỡi chặn khoang miệng sau",
-        "Ngạc mềm hạ xuống mở đường hơi lên mũi",
+        "Nắp chắn mũi hạ xuống mở đường hơi lên mũi",
         "Rung dây thanh, ngân êm qua mũi không bật /g/",
       ],
     },
@@ -2551,12 +2551,12 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
     ],
     spellings: ["l (light, life, school)", "ll (call, small, skill)"],
     steps: [
-      "Đưa đầu lưỡi chạm chắc vào gờ lợi ngay sau răng cửa trên.",
+      "Đưa đầu lưỡi chạm chắc vào chân răng cửa trên.",
       "Giữ hai bên mép lưỡi thả lỏng để không khí đi vòng sang hai bên má.",
-      "Rung dây thanh. Khi /l/ đứng cuối từ (“feel, school”), vẫn chạm đầu lưỡi lên gờ lợi và hơi nâng cuống lưỡi tạo tiếng “ồ” trầm (Dark L).",
+      "Rung dây thanh. Khi /l/ đứng cuối từ (“feel, school”), vẫn chạm đầu lưỡi lên chân răng trên và hơi nâng cuống lưỡi tạo tiếng “ồ” trầm (Dark L).",
     ],
     viTip:
-      "Đầu từ như “love, light” rất dễ, nhưng cuối từ như “feel, school, people” người Việt hay biến /l/ thành “n” hoặc bỏ mất. Nhớ cong đầu lưỡi chạm gờ lợi trước khi khép từ nhé!",
+      "Đầu từ như “love, light” rất dễ, nhưng cuối từ như “feel, school, people” người Việt hay biến /l/ thành “n” hoặc bỏ mất. Nhớ cong đầu lưỡi chạm chân răng trên trước khi khép từ nhé!",
     bbcQuery: "consonant l love",
     mouth: {
       start: {
@@ -2574,9 +2574,9 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       paperMove: 0.16,
       placeX: 136,
       placeY: 92,
-      placeLabel: "Đầu lưỡi chạm gờ lợi · hơi lách 2 bên lưỡi",
+      placeLabel: "Đầu lưỡi chạm chân răng trên · hơi lách 2 bên lưỡi",
       phases: [
-        "Chạm đầu lưỡi vào gờ lợi sau răng trên",
+        "Chạm đầu lưỡi vào chân răng trên",
         "Rung dây thanh, thả hai bên mép lưỡi",
         "Luồng hơi đi vòng qua hai bên lưỡi êm ái",
       ],
@@ -2610,11 +2610,11 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
     ],
     steps: [
       "Chu nhẹ hai môi về phía trước một chút.",
-      "Cong nhẹ đầu lưỡi lùi về sau vùng gờ lợi nhưng TUYỆT ĐỐI KHÔNG chạm vào vòm miệng hay răng.",
+      "Cong nhẹ đầu lưỡi lùi về sau chân răng trên nhưng TUYỆT ĐỐI KHÔNG chạm vào vòm miệng hay răng.",
       "Rung dây thanh để âm trượt mượt vào nguyên âm phía sau (không rung lưỡi rrr như tiếng Việt).",
     ],
     viTip:
-      "Khác hẳn chữ “r” rung hoặc đọc thành “g”/“d” tiếng Việt! Nếu đầu lưỡi chạm gờ lợi sẽ thành /l/ (“right” → “light”). Cứ nhớ: hơi chu môi + đầu lưỡi cong lơ lửng KHÔNG chạm gì cả.",
+      "Khác hẳn chữ “r” rung hoặc đọc thành “g”/“d” tiếng Việt! Nếu đầu lưỡi chạm chân răng trên sẽ thành /l/ (“right” → “light”). Cứ nhớ: hơi chu môi + đầu lưỡi cong lơ lửng KHÔNG chạm gì cả.",
     bbcQuery: "consonant r red",
     mouth: {
       start: {
@@ -2670,7 +2670,7 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
     ],
     steps: [
       "Chu tròn hai môi thật nhỏ về phía trước như âm /uː/, KHÔNG để răng trên chạm môi dưới.",
-      "Nâng nhẹ phần sau lưỡi lên cao gần ngạc mềm.",
+      "Nâng nhẹ phần sau lưỡi lên cao gần cuối vòm miệng.",
       "Rung dây thanh và mở nhanh môi trượt ngay sang nguyên âm đứng sau.",
     ],
     viTip:
@@ -2735,7 +2735,7 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       "u / ew (university, music, new)",
     ],
     steps: [
-      "Kéo nhẹ khóe miệng sang ngang, nâng thân lưỡi trước lên thật cao gần ngạc cứng giống /iː/.",
+      "Kéo nhẹ khóe miệng sang ngang, nâng thân lưỡi trước lên thật cao gần vòm miệng trên giống /iː/.",
       "Không để lưỡi chạm sát gây ma sát mạnh như /dʒ/.",
       "Rung dây thanh và lướt nhanh lưỡi xuống nguyên âm kế tiếp.",
     ],
@@ -2767,9 +2767,9 @@ export const IPA_PHONEMES: readonly IpaPhoneme[] = [
       paperMove: 0.14,
       placeX: 174,
       placeY: 90,
-      placeLabel: "Thân lưỡi nâng gần ngạc cứng · trượt êm như “y”",
+      placeLabel: "Thân lưỡi nâng gần vòm miệng trên · trượt êm như “y”",
       phases: [
-        "Nâng cao thân lưỡi trước gần ngạc cứng",
+        "Nâng cao thân lưỡi trước gần vòm miệng trên",
         "Rung dây thanh, giữ khe mở êm không xát",
         "Trượt nhanh lưỡi xuống nguyên âm kế tiếp",
       ],
@@ -3069,7 +3069,7 @@ export const MINIMAL_PAIRS: readonly MinimalPairGroup[] = [
     soundB: "s",
     title: "/θ/ lưỡi giữa răng vs /s/",
     difference:
-      "/θ/ đặt nhẹ đầu lưỡi giữa hai hàm răng rồi thổi gió êm; /s/ giấu đầu lưỡi sau gờ lợi, tiếng xì sắc.",
+      "/θ/ đặt nhẹ đầu lưỡi giữa hai hàm răng rồi thổi gió êm; /s/ giấu đầu lưỡi sau chân răng trên, tiếng xì sắc.",
     viTip:
       "Trong VSTEP Speaking, “I think” (/θɪŋk/) mà tụt lưỡi vào trong sẽ nghe thành “I sink” (tôi chìm!).",
     pairs: [
@@ -3097,7 +3097,7 @@ export const MINIMAL_PAIRS: readonly MinimalPairGroup[] = [
     soundB: "t",
     title: "/θ/ thổi gió vs /t/ bật hơi",
     difference:
-      "/θ/ hơi thoát liên tục qua kẽ lưỡi-răng; /t/ chặn kín ở gờ lợi rồi bật nổ dứt khoát.",
+      "/θ/ hơi thoát liên tục qua kẽ lưỡi-răng; /t/ chặn kín ở chân răng trên rồi bật nổ dứt khoát.",
     viTip:
       "Đừng đọc số “three” (/θriː/) thành “tree” (/triː/ — cái cây) khi nói về thời gian hay số lượng!",
     pairs: [
@@ -3123,9 +3123,9 @@ export const MINIMAL_PAIRS: readonly MinimalPairGroup[] = [
     id: "dh-vs-d",
     soundA: "th-voiced",
     soundB: "d",
-    title: "/ð/ kẹp lưỡi rung vs /d/ bật gờ lợi",
+    title: "/ð/ kẹp lưỡi rung vs /d/ bật sau răng",
     difference:
-      "/ð/ đưa đầu lưỡi chạm nhẹ giữa 2 hàm răng cho hơi lướt qua; /d/ chặn kín trên gờ lợi rồi bật.",
+      "/ð/ đưa đầu lưỡi chạm nhẹ giữa 2 hàm răng cho hơi lướt qua; /d/ chặn kín trên chân răng trên rồi bật.",
     viTip:
       "Tập nói chậm cụm “they have a great day” để cảm nhận rõ đầu lưỡi bước ra ở “they” và rút vào ở “day”.",
     pairs: [
@@ -3237,9 +3237,9 @@ export const MINIMAL_PAIRS: readonly MinimalPairGroup[] = [
     soundB: "r",
     title: "/l/ chạm lợi vs /r/ cong lưỡi lơ lửng",
     difference:
-      "/l/ đầu lưỡi chạm hẳn gờ lợi; /r/ hơi chu môi, đầu lưỡi cong lùi lại và KHÔNG chạm vòm miệng.",
+      "/l/ đầu lưỡi chạm hẳn chân răng trên; /r/ hơi chu môi, đầu lưỡi cong lùi lại và KHÔNG chạm vòm miệng.",
     viTip:
-      "Luyện chậm cặp “light / right” và “collect / correct” — nghe khác biệt tức thì khi đầu lưỡi nhấc khỏi gờ lợi!",
+      "Luyện chậm cặp “light / right” và “collect / correct” — nghe khác biệt tức thì khi đầu lưỡi nhấc khỏi chân răng trên!",
     pairs: [
       {
         a: { word: "light", ipa: "/laɪt/", meaning: "ánh sáng" },
@@ -3601,6 +3601,7 @@ export const COMMON_WORD_IPA: Record<string, CommonWordEntry> = {
   note: ["/nəʊt/", "n. · v.", "ghi chú; lưu ý"],
   game: ["/ɡeɪm/", "n.", "trò chơi"],
   bus: ["/bʌs/", "n.", "xe buýt"],
+  take: ["/teɪk/", "v.", "lấy, đi (xe), mất (thời gian)"],
 };
 
 const SIBILANT_IDS = new Set(["s", "z", "sh", "zh", "tsh", "dzh"]);

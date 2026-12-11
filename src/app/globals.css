@@ -9770,6 +9770,19 @@ body *::-webkit-scrollbar-thumb:active {
   justify-content: space-between;
   gap: 8px 12px;
 }
+.ipa-session-report-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ipa-session-report-actions .ipa-mini-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+}
 .ipa-session-headline {
   display: block;
   margin-top: 2px;
@@ -9969,13 +9982,19 @@ body *::-webkit-scrollbar-thumb:active {
     grid-template-columns: 1fr;
   }
   .ipa-step-rhythm {
-    gap: 3px;
-    padding: 4px 5px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
   }
   .ipa-rhythm-step {
     font-size: 11px;
-    padding: 4px 4px;
-    gap: 4px;
+    line-height: 1.25;
+    padding: 5px 4px;
+    gap: 3px;
+    flex-direction: column;
+    white-space: normal;
+    text-align: center;
   }
   .ipa-rhythm-sep {
     display: none;
@@ -9998,9 +10017,15 @@ body *::-webkit-scrollbar-thumb:active {
     flex: 1 1 auto;
     justify-content: center;
   }
-  .ipa-session-report-head .button,
-  .ipa-ai-passcode-row .button {
+  .ipa-session-report-actions {
     width: 100%;
+  }
+  .ipa-session-report-actions .button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .ipa-ai-passcode-row .button {
+    flex: 1 1 auto;
     justify-content: center;
   }
 }

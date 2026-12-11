@@ -354,6 +354,25 @@ test("mastered progress persists across reload, phase scrubbing works, and sente
     "Nhận xét phiên luyện của Gùa",
   );
   await expect(page.locator(".ipa-session-strengths")).toContainText("thin");
+  // WCAG 2.2 AA check while structured feedback card + session coach report are BOTH live
+  const feedbackAxe = await new AxeBuilder({ page })
+    .withTags([
+      "wcag2a",
+      "wcag2aa",
+      "wcag21a",
+      "wcag21aa",
+      "wcag22aa",
+      "best-practice",
+    ])
+    .analyze();
+  expect(
+    feedbackAxe.violations.map((v) => ({ id: v.id, nodes: v.nodes.length })),
+  ).toEqual([]);
+  // Session report reset clears the card cleanly
+  await page
+    .getByRole("button", { name: "Làm mới nhận xét phiên luyện" })
+    .click();
+  await expect(page.locator(".ipa-session-report")).toHaveCount(0);
 
   // Sentence shadowing voice check
   await page.getByRole("button", { name: "Nói theo câu này" }).click();
@@ -442,6 +461,9 @@ test("mastered progress persists across reload, phase scrubbing works, and sente
     page.locator(".ipa-token-card").filter({ hasText: "games" }),
   ).toContainText("/ɡeɪmz/");
   await expect(
+    page.locator(".ipa-token-card").filter({ hasText: "takes" }),
+  ).toContainText("lấy, đi (xe)");
+  await expect(
     page.locator(".ipa-token-card").filter({ hasText: "buses" }),
   ).toContainText("Đuôi -s/-es đọc /ɪz/");
   await expect(
@@ -457,6 +479,22 @@ test("mastered progress persists across reload, phase scrubbing works, and sente
   await expect(
     page.locator(".ipa-sentence-review .ipa-fb-checklist"),
   ).toContainText("gives");
+  const tab3FeedbackAxe = await new AxeBuilder({ page })
+    .withTags([
+      "wcag2a",
+      "wcag2aa",
+      "wcag21a",
+      "wcag21aa",
+      "wcag22aa",
+      "best-practice",
+    ])
+    .analyze();
+  expect(
+    tab3FeedbackAxe.violations.map((v) => ({
+      id: v.id,
+      nodes: v.nodes.length,
+    })),
+  ).toEqual([]);
   await expect(
     page.getByRole("button", { name: "Đọc tách từng từ" }),
   ).toBeVisible();
